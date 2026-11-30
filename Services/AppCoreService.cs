@@ -350,6 +350,43 @@ public class AppCoreService : IAppCoreService
         }
     }
 
+    public async Task<AppResultModel<List<AppResourceModel>>> GetResourcesAsync(string pattern, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(pattern))
+            {
+                return AppResultModel<List<AppResourceModel>>.Fail("Pattern is required.");
+            }
+
+            pattern = pattern.Trim();
+            var prefix = pattern + ".";
+
+            var models = await _db.AppResources.AsNoTracking()
+                .Where(x => x.Code == pattern || x.Code.StartsWith(prefix))
+                .OrderBy(x => x.Code)
+                .ThenBy(x => x.Culture)
+                .Select(x => new AppResourceModel
+                {
+                    Id = x.Id,
+                    Code = x.Code,
+                    Culture = x.Culture,
+                    Value = x.Value,
+                    Protected = x.Protected
+                })
+                .ToListAsync(cancellationToken);
+
+            return AppResultModel<List<AppResourceModel>>.Ok(models);
+        }
+        catch (Exception ex)
+        {
+            var errorCode = AppIdGenerator.GenerateId();
+            var errorMessage = "An error occurred.";
+            _logger.LogError(ex, $"[{errorCode}] {errorMessage}");
+            return AppResultModel<List<AppResourceModel>>.Fail($"[{errorCode}] {errorMessage}");
+        }
+    }
+
     public async Task<AppResultModel<AppResourceModel?>> GetResourceAsync(string id, CancellationToken cancellationToken = default)
     {
         try
