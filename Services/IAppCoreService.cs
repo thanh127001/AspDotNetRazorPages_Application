@@ -12,6 +12,7 @@ public interface IAppCoreService
     Task<AppResultModel<bool>> DeleteUserAsync(string id, CancellationToken cancellationToken = default);
 
     Task<AppResultModel<List<AppResourceModel>>> GetResourcesAsync(CancellationToken cancellationToken = default);
+    Task<AppResultModel<List<AppResourceModel>>> GetResourcesAsync(string pattern, CancellationToken cancellationToken = default);
     Task<AppResultModel<AppResourceModel?>> GetResourceAsync(string id, CancellationToken cancellationToken = default);
     Task<AppResultModel<string>> CreateResourceAsync(AppResourceModel input, CancellationToken cancellationToken = default);
     Task<AppResultModel<bool>> UpdateResourceAsync(AppResourceModel input, CancellationToken cancellationToken = default);
