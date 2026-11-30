@@ -1,0 +1,69 @@
+@page
+@model ErrorModel
+
+@{
+    Layout = null;
+    var title = Localize["Error.Title"];
+}
+
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>@title</title>
+
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/bootstrap-icons.min.css" />
+
+    <script src="~/js/app-resources.js" asp-append-version="true"></script>
+</head>
+
+<body class="d-flex flex-column min-vh-100 bg-body-tertiary">
+
+    <main class="container my-4 flex-grow-1">
+        <div class="row">
+            <div class="col-12">
+
+                <section class="card border-0 shadow-sm" aria-labelledby="error-title">
+                    <div class="card-body p-4 p-md-5">
+
+                        <h1 id="error-title" class="text-danger text-break">
+                            @title
+                        </h1>
+
+                        <p>@Model.ErrorMessage</p>
+
+                        <!-- Request ID -->
+                        @if (Model.ShowRequestId)
+                        {
+                            <p class="text-body-secondary">
+                                Request ID:
+                                <code class="text-break">@Model.RequestId</code>
+                            </p>
+                        }
+
+                        <!-- Actions -->
+                        <div class="d-flex flex-wrap align-items-center gap-3">
+
+                            <!-- Back to Home -->
+                            <a asp-page="/Index" class="btn btn-secondary">
+                                @Localize["Text.BackToHome"]
+                            </a>
+
+                        </div>
+
+                    </div>
+                </section>
+
+            </div>
+        </div>
+    </main>
+
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+
+</body>
+
+</html>

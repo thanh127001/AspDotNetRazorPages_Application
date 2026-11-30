@@ -1,0 +1,18 @@
+﻿@page "/{code?}"
+@model InformationModel
+
+@{
+    var resource = Localize[Model.Code];
+    if(resource == null)
+    {
+        return;
+    }
+}
+
+@{
+    Model.SetTitle(resource["Title"]);
+}
+
+<div>
+    @Html.Raw(resource["Content"])
+</div>
