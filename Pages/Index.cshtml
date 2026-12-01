@@ -1,0 +1,5 @@
+﻿@page
+@model IndexModel
+@inject Application.Services.IAppCoreService core
+
+@await core.GetResourceValueAsync("Home.Content")
