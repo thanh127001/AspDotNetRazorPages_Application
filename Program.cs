@@ -31,6 +31,11 @@ builder.Services.AddRazorPages(options =>
     options.Conventions.AuthorizeFolder(
         "/Resource", "AdministratorOnly");
 
+    // Serve resource values as public files.
+    // Other pages under /Resource remain Administrator-only.
+    options.Conventions.AllowAnonymousToPage(
+        "/Resource/File");
+
     options.Conventions.AuthorizeFolder(
         "/File", "AdministratorOnly");
 });
