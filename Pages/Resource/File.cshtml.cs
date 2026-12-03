@@ -35,7 +35,12 @@ public class FileModel : AppPageModel
             code,
             cancellationToken);
 
-        if (!result.Success || result.Data is null)
+        if (!result.Success)
+        {
+            return StatusCode(StatusCodes.Status500InternalServerError);
+        }
+
+        if (result.Data is null)
         {
             return NotFound();
         }
