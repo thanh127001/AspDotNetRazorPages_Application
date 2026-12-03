@@ -1,0 +1,57 @@
+@page
+@model Application.Pages.User.DetailsModel
+@inject Application.Services.IAppCoreService core
+
+@{
+    Model.SetTitle(await core.GetResourceValueAsync("User.Details.Title"));
+}
+
+
+@section Toolbar {
+    <a asp-page="Index" class="btn btn-secondary">@await core.GetResourceValueAsync("Text.Back")</a>
+    @if (Model.AppUserModel is not null)
+    {
+        <a asp-page="Edit" asp-route-id="@Model.AppUserModel.Id" class="btn btn-primary">@await core.GetResourceValueAsync("Text.Edit")</a>
+        <a asp-page="Delete" asp-route-id="@Model.AppUserModel.Id" class="btn btn-danger">@await core.GetResourceValueAsync("Text.Delete")</a>
+    }
+}
+
+@if (Model.AppUserModel is null)
+{
+    return;
+}
+
+<div class="my-4 d-flex flex-column gap-3">
+    <div>
+        <div class="fw-bold">@await core.GetResourceValueAsync("AppUser.Id")</div>
+        <div class="text-break">@Model.AppUserModel.Id</div>
+    </div>
+    <div>
+        <div class="fw-bold">@await core.GetResourceValueAsync("AppUser.Username")</div>
+        <div class="text-break">@Model.AppUserModel.Username</div>
+    </div>
+    <div>
+        <div class="fw-bold">@await core.GetResourceValueAsync("AppUser.Role")</div>
+        <div class="text-break">
+            <div class="text-break">
+                @(Model.AppUserModel.Role switch
+                {
+                    0 => (await core.GetResourceValueAsync("AppUserRole.User")),
+                    1 => (await core.GetResourceValueAsync("AppUserRole.Administrator")),
+                    _ => (await core.GetResourceValueAsync("AppUserRole.Unknown"))
+                })
+            </div>
+        </div>
+    </div>
+    <div>
+        <div class="fw-bold"><span data-i18n="AppUser.Status">@await core.GetResourceValueAsync("AppUser.Status")</span></div>
+        <div class="text-break">
+            @(Model.AppUserModel.Status switch
+            {
+                0 => (await core.GetResourceValueAsync("AppUserStatus.Inactive")),
+                1 => (await core.GetResourceValueAsync("AppUserStatus.Active")),
+                _ => (await core.GetResourceValueAsync("AppUserStatus.Unknown"))
+            })
+        </div>
+    </div>
+</div>

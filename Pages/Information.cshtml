@@ -1,0 +1,19 @@
+﻿@page "/{code?}"
+@model InformationModel
+@inject Application.Services.IAppCoreService core
+
+@{
+    var resource = await core.GetResourceValueAsync(Model.Code);
+    if(resource == null)
+    {
+        return;
+    }
+}
+
+@{
+    Model.SetTitle(resource.Get("Title"));
+}
+
+<div>
+    @Html.Raw(resource.Get("Body"))
+</div>
