@@ -1,0 +1,53 @@
+@page
+@model Application.Pages.User.IndexModel
+@inject Application.Services.IAppCoreService core
+
+@{
+    Model.SetTitle(await core.GetResourceValueAsync("User.List.Title"));
+}
+
+@section Toolbar {
+    <a asp-page="Create" class="btn btn-primary">@await core.GetResourceValueAsync("Text.Create")</a>
+}
+
+<div class="table-responsive my-4">
+    <table class="table table-hover align-middle">
+        <thead>
+            <tr>
+                <th>@await core.GetResourceValueAsync("AppUser.Username")</th>
+                <th>@await core.GetResourceValueAsync("AppUser.Role")</th>
+                <th>@await core.GetResourceValueAsync("AppUser.Status")</th>
+                <th>@await core.GetResourceValueAsync("Text.Actions")</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var user in Model.AppUserList)
+            {
+                <tr>
+                    <td>@user.Username</td>
+                    <td>
+                        @(user.Role switch
+                        {
+                            0 => "User",
+                            1 => "Administrator",
+                            _ => "Unknown"
+                        })
+                    </td>
+                    <td>
+                        @(user.Status switch
+                        {
+                            0 => "Inactive",
+                            1 => "Active",
+                            _ => "Unknown"
+                        })
+                    </td>
+                    <td>
+                        <div class="d-flex flex-wrap gap-2">
+                            <a asp-page="Details" asp-route-id="@user.Id" class="btn btn-sm btn-secondary text-nowrap flex-shrink-0">@await core.GetResourceValueAsync("Text.Details")</a>
+                        </div>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

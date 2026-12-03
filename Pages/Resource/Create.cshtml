@@ -1,0 +1,143 @@
+@page
+@model Application.Pages.Resource.DetailsModel
+@inject Application.Services.IAppCoreService core
+
+@{
+    Model.SetTitle(await core.GetResourceValueAsync("Resource.Details.Title"));
+}
+
+@section Toolbar {
+    <a asp-page="Index" class="btn btn-secondary">
+        @await core.GetResourceValueAsync("Text.Back")
+    </a>
+
+    @if (Model.SelectedResource is not null)
+    {
+        <a asp-page="Edit"
+           asp-route-id="@Model.SelectedResource.Id"
+           class="btn btn-primary">
+            @await core.GetResourceValueAsync("Text.Edit")
+        </a>
+
+        <a asp-page="Delete"
+           asp-route-id="@Model.SelectedResource.Id"
+           class="btn btn-danger">
+            @await core.GetResourceValueAsync("Text.Delete")
+        </a>
+    }
+}
+
+@if (Model.SelectedResource is null)
+{
+    return;
+}
+
+@{
+    var resource = Model.SelectedResource;
+
+    var imageMimeType = resource.Type?.Trim().ToUpperInvariant() switch
+    {
+        "PNG" => "image/png",
+        "JPG" => "image/jpeg",
+        "SVG" => "image/svg+xml",
+        _ => null
+    };
+
+    var isImage = imageMimeType is not null;
+
+    string? imageSource = null;
+
+    if (isImage && !string.IsNullOrWhiteSpace(resource.Value))
+    {
+        var value = resource.Value.Trim();
+        var prefix = $"data:{imageMimeType};base64,";
+
+        if (value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            imageSource = prefix + value.Substring(prefix.Length);
+        }
+        else if (!value.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+        {
+            imageSource = prefix + value;
+        }
+    }
+}
+
+<div class="my-4 d-flex flex-column gap-3">
+
+    <div>
+        <div class="fw-bold">
+            @await core.GetResourceValueAsync("AppResource.Id")
+        </div>
+        <div class="text-break">@resource.Id</div>
+    </div>
+
+    <div>
+        <div class="fw-bold">
+            @await core.GetResourceValueAsync("AppResource.Code")
+        </div>
+        <div class="text-break">@resource.Code</div>
+    </div>
+
+    <div>
+        <div class="fw-bold">
+            @await core.GetResourceValueAsync("AppResource.Type")
+        </div>
+        <div class="text-break">@resource.Type</div>
+    </div>
+
+    <div>
+        <div class="fw-bold">
+            @await core.GetResourceValueAsync("AppResource.Culture")
+        </div>
+        <div class="text-break">@resource.Culture</div>
+    </div>
+
+    <div>
+        <div class="fw-bold">
+            @await core.GetResourceValueAsync("AppResource.Value")
+        </div>
+        <div class="text-break">@resource.Value</div>
+    </div>
+
+    @if (isImage)
+    {
+        <div>
+            <div class="fw-bold mb-2">
+                @await core.GetResourceValueAsync("Text.Preview")
+            </div>
+
+            <div class="border rounded p-3 text-center">
+
+                @if (imageSource is not null)
+                {
+                    <img id="resourcePreview"
+                         src="@imageSource"
+                         class="img-fluid"
+                         style="max-height: 300px;"
+                         alt="Image preview"
+                         onerror="this.classList.add('d-none'); document.getElementById('resourcePreviewError').classList.remove('d-none');" />
+                }
+
+                <div id="resourcePreviewError"
+                     class="text-danger @(imageSource is not null ? "d-none" : "")">
+                    <i class="bi bi-exclamation-circle me-1"></i>
+                    @await core.GetResourceValueAsync("Text.InvalidImage")
+                </div>
+
+            </div>
+        </div>
+    }
+
+    <div>
+        <div class="fw-bold">
+            @await core.GetResourceValueAsync("AppResource.Protected")
+        </div>
+        <div class="text-break">
+            @(resource.Protected
+                ? await core.GetResourceValueAsync("AppResourceProtected.Yes")
+                : await core.GetResourceValueAsync("AppResourceProtected.No"))
+        </div>
+    </div>
+
+</div>

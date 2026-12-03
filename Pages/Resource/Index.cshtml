@@ -1,0 +1,43 @@
+@page
+@model Application.Pages.Resource.IndexModel
+@inject Application.Services.IAppCoreService core
+
+@{
+    Model.SetTitle(await core.GetResourceValueAsync("Resource.List.Title"));
+}
+
+@section Toolbar {
+    <a asp-page="Create" class="btn btn-primary">@await core.GetResourceValueAsync("Text.Create")</a>
+}
+
+<div class="table-responsive my-4">
+    <table class="table table-hover align-middle">
+        <thead>
+            <tr>
+                <th>@await core.GetResourceValueAsync("AppResource.Code")</th>
+                <th>@await core.GetResourceValueAsync("AppResource.Type")</th>
+                <th>@await core.GetResourceValueAsync("AppResource.Culture")</th>
+                <th>@await core.GetResourceValueAsync("AppResource.Value")</th>
+                <th>@await core.GetResourceValueAsync("AppResource.Protected")</th>
+                <th>@await core.GetResourceValueAsync("Text.Actions")</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var translation in Model.AppTranslationList)
+            {
+                <tr>
+                    <td>@translation.Code</td>
+                    <td>@translation.Type</td>
+                    <td>@translation.Culture</td>
+                    <td>@translation.Value</td>
+                    <td>@(translation.Protected == true ? await core.GetResourceValueAsync("AppResourceProtected.Yes") : await core.GetResourceValueAsync("AppResourceProtected.No"))</td>
+                    <td>
+                        <div class="d-flex flex-wrap gap-2">
+                        <a asp-page="Details" asp-route-id="@translation.Id" class="btn btn-sm btn-secondary text-nowrap flex-shrink-0">@await core.GetResourceValueAsync("Text.Details")</a>
+                        </div>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

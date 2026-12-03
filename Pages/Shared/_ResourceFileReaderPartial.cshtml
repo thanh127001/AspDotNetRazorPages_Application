@@ -1,0 +1,279 @@
+@inject Application.Services.IAppCoreService core
+
+<div id="resourcePreviewContainer" class="d-none">
+    <label class="form-label">
+        @await core.GetResourceValueAsync("Text.Preview")
+    </label>
+
+    <div class="border rounded p-3 text-center">
+        <img id="resourcePreview"
+             class="img-fluid d-none"
+             alt="Image preview"
+             style="max-height: 300px;" />
+
+        <div id="resourcePreviewError" class="text-danger d-none">
+            <i class="bi bi-exclamation-circle me-1"></i>
+            @await core.GetResourceValueAsync("Text.InvalidImage")
+        </div>
+    </div>
+</div>
+
+<script>
+    (() => {
+        const supportedTypes = {
+            ".txt": "Text",
+            ".html": "HTML",
+            ".htm": "HTML",
+            ".css": "CSS",
+            ".js": "JS",
+            ".json": "JSON",
+            ".xml": "XML",
+            ".png": "PNG",
+            ".jpg": "JPG",
+            ".jpeg": "JPG",
+            ".svg": "SVG"
+        };
+
+        const imageMimeTypes = {
+            "PNG": "image/png",
+            "JPG": "image/jpeg",
+            "SVG": "image/svg+xml"
+        };
+
+        const fileInput = document.getElementById("resourceFile");
+        const codeInput = document.getElementById("resourceCode");
+        const typeInput = document.getElementById("resourceType");
+        const valueInput = document.getElementById("resourceValue");
+
+        const previewContainer = document.getElementById(
+            "resourcePreviewContainer"
+        );
+
+        const previewImage = document.getElementById(
+            "resourcePreview"
+        );
+
+        const previewError = document.getElementById(
+            "resourcePreviewError"
+        );
+
+        if (!fileInput ||
+            !codeInput ||
+            !typeInput ||
+            !valueInput ||
+            !previewContainer ||
+            !previewImage ||
+            !previewError) {
+            return;
+        }
+
+        const form = fileInput.closest("form");
+
+        if (!form) {
+            return;
+        }
+
+        fileInput.accept = Object.keys(supportedTypes).join(",");
+
+        let currentReader = null;
+
+        // Enable or disable submit buttons.
+        function setSubmitDisabled(disabled) {
+            form.querySelectorAll(
+                'button[type="submit"], input[type="submit"]'
+            ).forEach(button => {
+                button.disabled = disabled;
+            });
+        }
+
+        // Hide the entire preview.
+        function hidePreview() {
+            previewContainer.classList.add("d-none");
+            previewImage.classList.add("d-none");
+            previewError.classList.add("d-none");
+            previewImage.removeAttribute("src");
+        }
+
+        // Show the preview with an error message.
+        function showPreviewError() {
+            previewContainer.classList.remove("d-none");
+            previewImage.classList.add("d-none");
+            previewError.classList.remove("d-none");
+            previewImage.removeAttribute("src");
+        }
+
+        // Update image preview.
+        function updatePreview() {
+            const type = typeInput.value.trim().toUpperCase();
+            const value = valueInput.value.trim();
+            const mimeType = imageMimeTypes[type];
+
+            // Hide preview for non-image resource types.
+            if (!mimeType) {
+                hidePreview();
+                return;
+            }
+
+            // Always show preview for image resource types.
+            previewContainer.classList.remove("d-none");
+            previewImage.classList.add("d-none");
+            previewError.classList.add("d-none");
+
+            // Show an error when Value is empty.
+            if (!value) {
+                showPreviewError();
+                return;
+            }
+
+            const prefix = `data:${mimeType};base64,`;
+
+            let imageSource;
+
+            if (value.toLowerCase().startsWith(prefix)) {
+                // Base64 Data URL.
+                imageSource = prefix +
+                    value.substring(prefix.length).replace(/\s/g, "");
+            } else if (/^[A-Za-z0-9+/=\s]+$/.test(value)) {
+                // Raw Base64.
+                imageSource = prefix + value.replace(/\s/g, "");
+            } else {
+                showPreviewError();
+                return;
+            }
+
+            // Reload the image.
+            previewImage.removeAttribute("src");
+            previewImage.src = imageSource;
+        }
+
+        // Image loaded successfully.
+        previewImage.addEventListener("load", function () {
+            if (!imageMimeTypes[typeInput.value.trim().toUpperCase()]) {
+                hidePreview();
+                return;
+            }
+
+            previewContainer.classList.remove("d-none");
+            previewImage.classList.remove("d-none");
+            previewError.classList.add("d-none");
+        });
+
+        // Image failed to load.
+        previewImage.addEventListener("error", function () {
+            if (previewImage.hasAttribute("src") &&
+                imageMimeTypes[typeInput.value.trim().toUpperCase()]) {
+                showPreviewError();
+            }
+        });
+
+        // Update preview when Type changes.
+        typeInput.addEventListener("change", updatePreview);
+
+        // Update preview when Value changes.
+        valueInput.addEventListener("input", updatePreview);
+
+        // Read the selected file.
+        fileInput.addEventListener("change", function () {
+            // Cancel the previous file reader.
+            if (currentReader) {
+                const previousReader = currentReader;
+                currentReader = null;
+
+                if (previousReader.readyState === FileReader.LOADING) {
+                    previousReader.abort();
+                }
+            }
+
+            setSubmitDisabled(false);
+
+            const file = this.files?.[0];
+
+            if (!file) {
+                return;
+            }
+
+            const extensionIndex = file.name.lastIndexOf(".");
+
+            const extension = extensionIndex >= 0
+                ? file.name.substring(extensionIndex).toLowerCase()
+                : "";
+
+            const type = supportedTypes[extension];
+
+            // Check supported file types.
+            if (!type) {
+                alert("Unsupported file type.");
+                this.value = "";
+                return;
+            }
+
+            const reader = new FileReader();
+
+            currentReader = reader;
+
+            setSubmitDisabled(true);
+
+            reader.onload = function () {
+                if (currentReader !== reader) {
+                    return;
+                }
+
+                // Set Code only when empty and editable.
+                if (!codeInput.readOnly &&
+                    !codeInput.disabled &&
+                    !codeInput.value.trim()) {
+                    codeInput.value = file.name;
+                }
+
+                // Set resource Type.
+                typeInput.value = type;
+
+                // Set resource Value.
+                if (imageMimeTypes[type]) {
+                    const result = String(reader.result);
+
+                    const base64 = result.substring(
+                        result.indexOf(",") + 1
+                    );
+
+                    valueInput.value =
+                        `data:${imageMimeTypes[type]};base64,${base64}`;
+                } else {
+                    valueInput.value = String(reader.result);
+                }
+
+                // Refresh image preview.
+                updatePreview();
+            };
+
+            reader.onerror = function () {
+                if (currentReader !== reader) {
+                    return;
+                }
+
+                alert("Unable to read the selected file.");
+                fileInput.value = "";
+            };
+
+            reader.onloadend = function () {
+                if (currentReader !== reader) {
+                    return;
+                }
+
+                currentReader = null;
+
+                setSubmitDisabled(false);
+            };
+
+            // Read images as Base64 Data URL.
+            if (imageMimeTypes[type]) {
+                reader.readAsDataURL(file);
+            } else {
+                reader.readAsText(file, "UTF-8");
+            }
+        });
+
+        // Initialize preview when opening the page.
+        updatePreview();
+    })();
+</script>

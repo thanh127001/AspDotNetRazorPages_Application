@@ -1,0 +1,117 @@
+@page
+@model Application.Pages.Resource.EditModel
+@inject Application.Services.IAppCoreService core
+
+@{
+    Model.SetTitle(await core.GetResourceValueAsync("Resource.Edit.Title"));
+}
+
+@section Toolbar {
+    @if (Model.ResourceToEdit is null)
+    {
+        <a asp-page="Index" class="btn btn-secondary">
+            @await core.GetResourceValueAsync("Text.Back")
+        </a>
+    }
+    else
+    {
+        <a asp-page="Details"
+           asp-route-id="@Model.ResourceToEdit.Id"
+           class="btn btn-secondary">
+            @await core.GetResourceValueAsync("Text.Back")
+        </a>
+    }
+}
+
+@if (Model.ResourceToEdit is null)
+{
+    return;
+}
+
+@{
+    var isProtected = Model.ResourceToEdit.Protected;
+}
+
+<form method="post" class="my-4 d-flex flex-column gap-3">
+
+    <div>
+        <label asp-for="ResourceToEdit.Id" class="form-label">
+            @await core.GetResourceValueAsync("AppResource.Id")
+        </label>
+        <input asp-for="ResourceToEdit.Id"
+               class="form-control @(isProtected ? "bg-body-secondary" : "")"
+               readonly />
+    </div>
+
+    <div>
+        <label for="resourceFile" class="form-label">
+            @await core.GetResourceValueAsync("Text.File")
+        </label>
+        <input type="file"
+               id="resourceFile"
+               class="form-control" />
+    </div>
+
+    <div>
+        <label asp-for="ResourceToEdit.Code" class="form-label">
+            @await core.GetResourceValueAsync("AppResource.Code")
+        </label>
+        <input asp-for="ResourceToEdit.Code"
+               id="resourceCode"
+               class="form-control @(isProtected ? "bg-body-secondary" : "")"
+               readonly="@isProtected" />
+    </div>
+
+    <div>
+        <label asp-for="ResourceToEdit.Type" class="form-label">
+            @await core.GetResourceValueAsync("AppResource.Type")
+        </label>
+        <select asp-for="ResourceToEdit.Type"
+                id="resourceType"
+                class="form-select"
+                required>
+            <option value="Text">Text</option>
+            <option value="HTML">HTML</option>
+            <option value="CSS">CSS</option>
+            <option value="JS">JS</option>
+            <option value="JSON">JSON</option>
+            <option value="XML">XML</option>
+            <option value="PNG">PNG</option>
+            <option value="JPG">JPG</option>
+            <option value="SVG">SVG</option>
+        </select>
+    </div>
+
+    <div>
+        <label asp-for="ResourceToEdit.Culture" class="form-label">
+            @await core.GetResourceValueAsync("AppResource.Culture")
+        </label>
+        <input asp-for="ResourceToEdit.Culture"
+               class="form-control @(isProtected ? "bg-body-secondary" : "")"
+               readonly="@isProtected" />
+    </div>
+
+    <div>
+        <label asp-for="ResourceToEdit.Value" class="form-label">
+            @await core.GetResourceValueAsync("AppResource.Value")
+        </label>
+        <textarea asp-for="ResourceToEdit.Value"
+                  id="resourceValue"
+                  class="form-control"
+                  rows="10"></textarea>
+    </div>
+
+    <partial name="_ResourceFileReaderPartial" />
+
+    <div class="d-flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-primary">
+            @await core.GetResourceValueAsync("Text.Save")
+        </button>
+        <a asp-page="Details"
+           asp-route-id="@Model.ResourceToEdit.Id"
+           class="btn btn-secondary">
+            @await core.GetResourceValueAsync("Text.Cancel")
+        </a>
+    </div>
+
+</form>

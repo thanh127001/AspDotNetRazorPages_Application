@@ -1,0 +1,199 @@
+@page
+@model Application.Pages.Resource.DetailsModel
+@inject Application.Services.IAppCoreService core
+
+@{
+    Model.SetTitle(await core.GetResourceValueAsync("Resource.Details.Title"));
+}
+
+@section Toolbar {
+    <a asp-page="Index" class="btn btn-secondary">
+        @await core.GetResourceValueAsync("Text.Back")
+    </a>
+
+    @if (Model.SelectedResource is not null)
+    {
+        <a asp-page="Edit"
+           asp-route-id="@Model.SelectedResource.Id"
+           class="btn btn-primary">
+            @await core.GetResourceValueAsync("Text.Edit")
+        </a>
+
+        <a asp-page="Delete"
+           asp-route-id="@Model.SelectedResource.Id"
+           class="btn btn-danger">
+            @await core.GetResourceValueAsync("Text.Delete")
+        </a>
+    }
+}
+
+@if (Model.SelectedResource is null)
+{
+    return;
+}
+
+@{
+    var resource = Model.SelectedResource;
+}
+
+<div class="my-4 d-flex flex-column gap-3">
+
+    <div>
+        <div class="fw-bold">
+            @await core.GetResourceValueAsync("AppResource.Id")
+        </div>
+        <div class="text-break">@resource.Id</div>
+    </div>
+
+    <div>
+        <div class="fw-bold">
+            @await core.GetResourceValueAsync("AppResource.Code")
+        </div>
+        <div class="text-break">@resource.Code</div>
+    </div>
+
+    <div>
+        <div class="fw-bold">
+            @await core.GetResourceValueAsync("AppResource.Type")
+        </div>
+        <div id="resourceType" class="text-break">@resource.Type</div>
+    </div>
+
+    <div>
+        <div class="fw-bold">
+            @await core.GetResourceValueAsync("AppResource.Culture")
+        </div>
+        <div class="text-break">@resource.Culture</div>
+    </div>
+
+    <div>
+        <div class="fw-bold">
+            @await core.GetResourceValueAsync("AppResource.Value")
+        </div>
+        <div id="resourceValue" class="text-break">@resource.Value</div>
+    </div>
+
+    <div id="resourcePreviewContainer" class="d-none">
+
+        <div class="fw-bold mb-2">
+            @await core.GetResourceValueAsync("Text.Preview")
+        </div>
+
+        <div class="border rounded p-3 text-center">
+
+            <img id="resourcePreview"
+                 class="img-fluid d-none"
+                 alt="Image preview"
+                 style="max-height: 300px;" />
+
+            <div id="resourcePreviewError" class="text-danger d-none">
+                <i class="bi bi-exclamation-circle me-1"></i>
+                @await core.GetResourceValueAsync("Text.InvalidImage")
+            </div>
+
+        </div>
+
+    </div>
+
+    <div>
+        <div class="fw-bold">
+            @await core.GetResourceValueAsync("AppResource.Protected")
+        </div>
+        <div class="text-break">
+            @(resource.Protected
+                ? await core.GetResourceValueAsync("AppResourceProtected.Yes")
+                : await core.GetResourceValueAsync("AppResourceProtected.No"))
+        </div>
+    </div>
+
+</div>
+
+<script>
+    (() => {
+        const imageMimeTypes = {
+            "PNG": "image/png",
+            "JPG": "image/jpeg",
+            "SVG": "image/svg+xml"
+        };
+
+        const typeElement = document.getElementById("resourceType");
+        const valueElement = document.getElementById("resourceValue");
+
+        const previewContainer = document.getElementById(
+            "resourcePreviewContainer"
+        );
+
+        const previewImage = document.getElementById(
+            "resourcePreview"
+        );
+
+        const previewError = document.getElementById(
+            "resourcePreviewError"
+        );
+
+        if (!typeElement ||
+            !valueElement ||
+            !previewContainer ||
+            !previewImage ||
+            !previewError) {
+            return;
+        }
+
+        function showPreviewError() {
+            previewContainer.classList.remove("d-none");
+            previewImage.classList.add("d-none");
+            previewError.classList.remove("d-none");
+        }
+
+        function updatePreview() {
+            const type = typeElement.textContent.trim().toUpperCase();
+            const value = valueElement.textContent.trim();
+            const mimeType = imageMimeTypes[type];
+
+            // Hide preview for non-image resource types.
+            if (!mimeType) {
+                previewContainer.classList.add("d-none");
+                return;
+            }
+
+            // Always show preview for image resource types.
+            previewContainer.classList.remove("d-none");
+            previewImage.classList.add("d-none");
+            previewError.classList.add("d-none");
+
+            if (!value) {
+                showPreviewError();
+                return;
+            }
+
+            const prefix = `data:${mimeType};base64,`;
+
+            let imageSource;
+
+            if (value.toLowerCase().startsWith(prefix)) {
+                // Base64 Data URL.
+                imageSource = prefix +
+                    value.substring(prefix.length).replace(/\s/g, "");
+            } else if (/^[A-Za-z0-9+/=\s]+$/.test(value)) {
+                // Raw Base64.
+                imageSource = prefix + value.replace(/\s/g, "");
+            } else {
+                showPreviewError();
+                return;
+            }
+
+            previewImage.src = imageSource;
+        }
+
+        previewImage.addEventListener("load", function () {
+            previewImage.classList.remove("d-none");
+            previewError.classList.add("d-none");
+        });
+
+        previewImage.addEventListener("error", function () {
+            showPreviewError();
+        });
+
+        updatePreview();
+    })();
+</script>
