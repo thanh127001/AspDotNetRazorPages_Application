@@ -34,28 +34,35 @@ public class AppDatabaseService
             return false;
         }
 
-        // If the database already exists, verify the supplied key before saving it.
-        if (File.Exists(_databasePath))
+        // Opening and querying the database verifies the key.
+        try
         {
-            try
+            var connectionString = new SqliteConnectionStringBuilder
             {
-                var connectionString = new SqliteConnectionStringBuilder
-                {
-                    DataSource = _databasePath,
-                    Password = accessCode
-                }.ToString();
+                DataSource = _databasePath,
+                Password = accessCode
+            }.ToString();
 
-                await using var connection = new SqliteConnection(connectionString);
-                await connection.OpenAsync();
+            await using var connection = new SqliteConnection(connectionString);
+            await connection.OpenAsync();
 
-                await using var command = connection.CreateCommand();
-                command.CommandText = "SELECT count(*) FROM sqlite_master;";
-                await command.ExecuteScalarAsync();
-            }
-            catch (SqliteException)
+            await using var command = connection.CreateCommand();
+            command.CommandText = "PRAGMA cipher_version;";
+            var cipherVersion = await command.ExecuteScalarAsync();
+
+            if (cipherVersion == null ||
+                string.IsNullOrWhiteSpace(cipherVersion.ToString()))
             {
-                return false;
+                throw new InvalidOperationException(
+                    "SQLCipher is not available.");
             }
+
+            command.CommandText = "SELECT count(*) FROM sqlite_master;";
+            await command.ExecuteScalarAsync();
+        }
+        catch (SqliteException)
+        {
+            return false;
         }
 
         _runtime.SetAccessCode(accessCode);
