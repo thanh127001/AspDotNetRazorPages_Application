@@ -25,11 +25,18 @@ public class UnlockModel : PageModel
 
     public string? ErrorMessage { get; private set; }
 
+    public bool IsLocked => _runtime.IsLocked;
+
     public IActionResult OnGet()
     {
         if (_runtime.IsUnlocked)
         {
             return RedirectToPage("/Index");
+        }
+
+        if (_runtime.IsLocked)
+        {
+            ErrorMessage = "Access is locked after 3 failed attempts. Restart the application to try again.";
         }
 
         return Page();
@@ -39,7 +46,7 @@ public class UnlockModel : PageModel
     {
         if (_runtime.IsLocked)
         {
-            ErrorMessage = "Access is locked. Restart the application to try again.";
+            ErrorMessage = "Access is locked after 3 failed attempts. Restart the application to try again.";
             return Page();
         }
 
