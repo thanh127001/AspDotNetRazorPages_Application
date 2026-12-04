@@ -1,0 +1,93 @@
+@page
+@model Application.Pages.UnlockModel
+@{
+    Layout = null;
+    ViewData["Title"] = "Unlock Database";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Unlock Database</title>
+    <style>
+        body {
+            min-height: 100vh;
+            margin: 0;
+            display: grid;
+            place-items: center;
+            padding: 24px;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+            background: #f3f4f6;
+            color: #212529;
+        }
+        .panel {
+            width: 100%;
+            max-width: 400px;
+            padding: 28px;
+            box-sizing: border-box;
+            border: 1px solid #dee2e6;
+            border-radius: 12px;
+            background: white;
+            box-shadow: 0 8px 28px rgba(0,0,0,.08);
+        }
+        h1 { margin: 0 0 8px; font-size: 24px; }
+        p { color: #6c757d; line-height: 1.5; }
+        label { display: block; margin: 20px 0 8px; font-weight: 600; }
+        input {
+            width: 100%;
+            padding: 12px;
+            box-sizing: border-box;
+            border: 1px solid #ced4da;
+            border-radius: 6px;
+            font-size: 16px;
+        }
+        button {
+            width: 100%;
+            margin-top: 16px;
+            padding: 12px;
+            border: 0;
+            border-radius: 6px;
+            background: #0d6efd;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        button:disabled { opacity: .55; cursor: not-allowed; }
+        .error {
+            margin-top: 16px;
+            padding: 10px 12px;
+            border-radius: 6px;
+            background: #f8d7da;
+            color: #842029;
+        }
+    </style>
+</head>
+<body>
+    <main class="panel">
+        <h1>Unlock Database</h1>
+        <p>Enter the AccessCode to open the application database.</p>
+
+        <form method="post">
+            <label asp-for="AccessCode">AccessCode</label>
+            <input asp-for="AccessCode"
+                   type="password"
+                   autocomplete="current-password"
+                   autofocus
+                   required
+                   disabled="@Model.ErrorMessage?.StartsWith("Access is locked")" />
+
+            <button type="submit"
+                    disabled="@Model.ErrorMessage?.StartsWith("Access is locked")">
+                Unlock
+            </button>
+        </form>
+
+        @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+        {
+            <div class="error" role="alert">@Model.ErrorMessage</div>
+        }
+    </main>
+</body>
+</html>
