@@ -8,44 +8,27 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 
-// Initialize SQLCipher
+// Initialize SQLCipher.
 SQLitePCL.Batteries_V2.Init();
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services
+// Add services.
 builder.Services.AddRazorPages(options =>
 {
-    // Require authentication
-    options.Conventions.AuthorizeFolder(
-        "/Account", "AuthenticatedOnly");
+    options.Conventions.AuthorizeFolder("/Account", "AuthenticatedOnly");
+    options.Conventions.AllowAnonymousToPage("/Account/Login");
 
-    // Allow anonymous access to login
-    options.Conventions.AllowAnonymousToPage(
-        "/Account/Login");
-
-    // Require Administrator role
-    options.Conventions.AuthorizeFolder(
-        "/User", "AdministratorOnly");
-
-    options.Conventions.AuthorizeFolder(
-        "/Resource", "AdministratorOnly");
-
-    options.Conventions.AuthorizeFolder(
-        "/File", "AdministratorOnly");
+    options.Conventions.AuthorizeFolder("/User", "AdministratorOnly");
+    options.Conventions.AuthorizeFolder("/Resource", "AdministratorOnly");
+    options.Conventions.AuthorizeFolder("/File", "AdministratorOnly");
 });
 
-// AddAuthorization đăng ký policy AdministratorOnly.
-// RequireAuthenticatedUser yêu cầu đăng nhập; RequireRole("1") yêu cầu Role bằng "1".
 builder.Services.AddAuthorization(options =>
 {
-    // Require authentication
     options.AddPolicy("AuthenticatedOnly", policy =>
-    {
-        policy.RequireAuthenticatedUser();
-    });
+        policy.RequireAuthenticatedUser());
 
-    // Require Administrator role
     options.AddPolicy("AdministratorOnly", policy =>
     {
         policy.RequireAuthenticatedUser();
@@ -53,69 +36,46 @@ builder.Services.AddAuthorization(options =>
     });
 });
 
-// AddAuthentication chọn CookieAuthenticationDefaults.AuthenticationScheme để xác thực.
-// AddCookie cấu hình LoginPath cho trường hợp chưa đăng nhập và AccessDeniedPath khi thiếu quyền.
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
         options.LoginPath = "/Account/Login";
         options.AccessDeniedPath = "/Error";
-        // OnRedirectToAccessDenied chuyển yêu cầu thiếu quyền đến /Error với statusCode=403.
+
         options.Events.OnRedirectToAccessDenied = context =>
         {
-            // context.Request.PathBase giữ đúng đường dẫn khi ứng dụng chạy trong thư mục con.
-            context.Response.Redirect($"{context.Request.PathBase}/Error?statusCode=403");
+            context.Response.Redirect(
+                $"{context.Request.PathBase}/Error?statusCode=403");
             return Task.CompletedTask;
         };
-        // HttpOnly ngăn JavaScript đọc Cookie; SecurePolicy.Always chỉ gửi Cookie qua HTTPS.
-        // SameSiteMode.Lax hạn chế gửi Cookie trong một số yêu cầu từ trang khác.
+
         options.Cookie.HttpOnly = true;
         options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
         options.Cookie.SameSite = SameSiteMode.Lax;
-        // ExpireTimeSpan đặt thời hạn 24 giờ; SlidingExpiration cho phép gia hạn khi hoạt động.
         options.ExpireTimeSpan = TimeSpan.FromHours(24);
         options.SlidingExpiration = true;
     });
 
-// Database directory
+// Database location.
 var dataDirectory = Path.Combine(
     builder.Environment.ContentRootPath,
-    "AppData"
-);
+    "AppData");
 
 Directory.CreateDirectory(dataDirectory);
 
-// Database path
-var databasePath = Path.Combine(
-    dataDirectory,
-    "Application.db"
-);
+var databasePath = Path.Combine(dataDirectory, "Application.db");
 
-// Database password
-var accessCode = builder.Configuration["AccessCode"];
+// Runtime state stores the AccessCode in memory.
+builder.Services.AddSingleton<IAppRuntimeService, AppRuntimeService>();
+builder.Services.AddSingleton<AppDatabaseService>();
 
-if (string.IsNullOrWhiteSpace(accessCode))
-{
-    throw new InvalidOperationException(
-        "AccessCode is not configured."
-    );
-}
-
-// SQLCipher connection string
-var connectionString = new SqliteConnectionStringBuilder
-{
-    DataSource = databasePath,
-    Password = accessCode
-}.ToString();
-
-// Register services
 builder.Services.AddScoped<IAppCoreService, AppCoreService>();
 builder.Services.AddScoped<IAppInitiationService, AppInitiationService>();
 builder.Services.AddSingleton<IAppRuntimeService, AppRuntimeService>();
 builder.Services.AddScoped<IAppFileService, AppFileService>();
+
 builder.Services.AddLocalization();
 
-// Configure Localization
 builder.Services.Configure<RequestLocalizationOptions>(options =>
 {
     var cultures = new[] { "en", "vi", "zh" };
@@ -125,32 +85,42 @@ builder.Services.Configure<RequestLocalizationOptions>(options =>
         .AddSupportedUICultures(cultures);
 
     options.RequestCultureProviders.Clear();
-
     options.RequestCultureProviders.Add(
         new QueryStringRequestCultureProvider());
-
     options.RequestCultureProviders.Add(
         new CookieRequestCultureProvider());
 });
 
-// Register DbContext
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlite(connectionString)
-);
+// Resolve the AccessCode from AppRuntimeService when a DbContext is requested.
+builder.Services.AddDbContext<AppDbContext>((serviceProvider, options) =>
+{
+    var runtime = serviceProvider.GetRequiredService<IAppRuntimeService>();
+
+    if (!runtime.IsUnlocked || string.IsNullOrWhiteSpace(runtime.AccessCode))
+    {
+        throw new InvalidOperationException(
+            "Database is locked. Enter the AccessCode first.");
+    }
+
+    var connectionString = new SqliteConnectionStringBuilder
+    {
+        DataSource = databasePath,
+        Password = runtime.AccessCode
+    }.ToString();
+
+    options.UseSqlite(connectionString);
+});
 
 var app = builder.Build();
 
 var filesPath = Path.Combine(
     app.Environment.ContentRootPath,
     "AppData",
-    "Files"
-);
+    "Files");
 
 Directory.CreateDirectory(filesPath);
 
 var contentTypeProvider = new FileExtensionContentTypeProvider();
-
-// Disable direct access to HTML files
 contentTypeProvider.Mappings.Remove(".html");
 contentTypeProvider.Mappings.Remove(".htm");
 
@@ -162,87 +132,61 @@ app.UseStaticFiles(new StaticFileOptions
     ServeUnknownFileTypes = false
 });
 
-// Initialize and migrate database
-await using (var scope = app.Services.CreateAsyncScope())
-{
-    var db = scope.ServiceProvider
-        .GetRequiredService<AppDbContext>();
+// If AccessCode is configured, try to unlock and initialize automatically.
+// If it is missing or invalid, the application remains available at /Unlock.
+var runtime = app.Services.GetRequiredService<IAppRuntimeService>();
+var configuredAccessCode = builder.Configuration["AccessCode"];
 
-    db.Database.OpenConnection();
+if (!string.IsNullOrWhiteSpace(configuredAccessCode))
+{
+    var databaseService = app.Services.GetRequiredService<AppDatabaseService>();
 
     try
     {
-        // Verify SQLCipher
-        using (var command = db.Database
-            .GetDbConnection()
-            .CreateCommand())
+        var unlocked = await databaseService.TryUnlockAsync(configuredAccessCode);
+
+        if (!unlocked)
         {
-            command.CommandText = "PRAGMA cipher_version;";
-
-            var cipherVersion = command.ExecuteScalar();
-
-            if (cipherVersion == null ||
-                string.IsNullOrWhiteSpace(cipherVersion.ToString()))
-            {
-                throw new InvalidOperationException(
-                    "SQLCipher is not available."
-                );
-            }
-        }
-
-        // Apply pending migrations
-        db.Database.Migrate();
-
-        // Initialize application data
-        var initiation = scope.ServiceProvider
-            .GetRequiredService<IAppInitiationService>();
-
-        var initiated = await initiation.InitiateAsync();
-
-        if (!initiated)
-        {
-            throw new InvalidOperationException(
-                "Application initiation failed."
-            );
+            runtime.ClearAccessCode();
+            app.Logger.LogWarning(
+                "The configured AccessCode is invalid. Waiting for manual unlock.");
         }
     }
-    finally
+    catch (Exception ex)
     {
-        db.Database.CloseConnection();
+        runtime.ClearAccessCode();
+        app.Logger.LogError(
+            ex,
+            "Automatic database unlock failed. Waiting for manual unlock.");
     }
 }
 
-// Initialize runtime cache
-var runtime = app.Services.GetRequiredService<IAppRuntimeService>();
-var cached = await runtime.CacheAllAsync();
-if (!cached)
-{
-    throw new InvalidOperationException("Application runtime cache failed.");
-}
-
-// Configure HTTP pipeline
-// if (!app.Environment.IsDevelopment())
-// {
-//     app.UseExceptionHandler("/Error");
-//     app.UseHsts();
-// }
-
+// Configure HTTP pipeline.
 app.UseExceptionHandler("/Error");
-
 app.UseStatusCodePagesWithReExecute("/Error", "?statusCode={0}");
 
 app.UseHttpsRedirection();
-
-// Localization
 app.UseRequestLocalization();
-
 app.UseRouting();
 
+// Do not allow application pages to run before the database is unlocked.
+app.Use(async (context, next) =>
+{
+    if (!runtime.IsUnlocked &&
+        !context.Request.Path.Equals("/Unlock", StringComparison.OrdinalIgnoreCase))
+    {
+        context.Response.Redirect(
+            $"{context.Request.PathBase}/Unlock");
+        return;
+    }
+
+    await next();
+});
+
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapStaticAssets().AllowAnonymous();
-
-app.MapRazorPages()
-   .WithStaticAssets();
+app.MapRazorPages().WithStaticAssets();
 
 app.Run();
