@@ -27,24 +27,34 @@ public class AppInitiationService : IAppInitiationService
             return false;
         }
 
-        _logger.LogInformation("Application initiation started.");
-
-        var settingsResult = await InitiateResourcesAsync();
-        if (!settingsResult)
+        try
         {
-            _logger.LogError("Application initiation failed during resource initiation.");
-            return false;
-        }
+            _logger.LogInformation("Application initiation started.");
 
-        var usersResult = await InitiateUsersAsync();
-        if (!usersResult)
+            var settingsResult = await InitiateResourcesAsync();
+            if (!settingsResult)
+            {
+                _logger.LogError("Application initiation failed during resource initiation.");
+                Interlocked.Exchange(ref _initiated, 0);
+                return false;
+            }
+
+            var usersResult = await InitiateUsersAsync();
+            if (!usersResult)
+            {
+                _logger.LogError("Application initiation failed during users initiation.");
+                Interlocked.Exchange(ref _initiated, 0);
+                return false;
+            }
+
+            _logger.LogInformation("Application initiation completed.");
+            return true;
+        }
+        catch
         {
-            _logger.LogError("Application initiation failed during users initiation.");
-            return false;
+            Interlocked.Exchange(ref _initiated, 0);
+            throw;
         }
-
-        _logger.LogInformation("Application initiation completed.");
-        return true;
     }
 
     #endregion
