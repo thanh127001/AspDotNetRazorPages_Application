@@ -2,7 +2,6 @@
 @model Application.Pages.UnlockModel
 @{
     Layout = null;
-    ViewData["Title"] = "Unlock Database";
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -76,10 +75,9 @@
                    autocomplete="current-password"
                    autofocus
                    required
-                   disabled="@Model.ErrorMessage?.StartsWith("Access is locked")" />
+                   disabled="@Model.IsLocked" />
 
-            <button type="submit"
-                    disabled="@Model.ErrorMessage?.StartsWith("Access is locked")">
+            <button type="submit" disabled="@Model.IsLocked">
                 Unlock
             </button>
         </form>
