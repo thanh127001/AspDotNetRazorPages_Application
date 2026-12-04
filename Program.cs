@@ -71,7 +71,6 @@ builder.Services.AddSingleton<AppDatabaseService>();
 
 builder.Services.AddScoped<IAppCoreService, AppCoreService>();
 builder.Services.AddScoped<IAppInitiationService, AppInitiationService>();
-builder.Services.AddSingleton<IAppRuntimeService, AppRuntimeService>();
 builder.Services.AddScoped<IAppFileService, AppFileService>();
 
 builder.Services.AddLocalization();
@@ -173,7 +172,7 @@ app.UseRouting();
 app.Use(async (context, next) =>
 {
     if (!runtime.IsUnlocked &&
-        !context.Request.Path.Equals("/Unlock", StringComparison.OrdinalIgnoreCase))
+        !string.Equals(context.Request.Path.Value, "/Unlock", StringComparison.OrdinalIgnoreCase))
     {
         context.Response.Redirect(
             $"{context.Request.PathBase}/Unlock");
