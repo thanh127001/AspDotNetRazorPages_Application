@@ -1,0 +1,36 @@
+@page
+@model Application.Pages.Account.IndexModel
+@inject Application.Services.IAppCoreService core
+
+@{
+    Model.SetTitle(await core.GetResourceValueAsync("Account.Title"));
+}
+
+@if (Model.CurrentUser is null)
+{
+    return;
+}
+
+
+@section Toolbar {
+    <a asp-page="Logout" class="btn btn-danger"><span>@await core.GetResourceValueAsync("Text.Logout")</span></a>
+}
+
+<div class="my-4 d-flex flex-column gap-3">
+    <div>
+        <div class="fw-bold"><span>@await core.GetResourceValueAsync("AppUser.Id")</span></div>
+        <div class="text-break">@Model.CurrentUser.Id</div>
+    </div>
+    <div>
+        <div class="fw-bold"><span>@await core.GetResourceValueAsync("AppUser.Username")</span></div>
+        <div class="text-break">@Model.CurrentUser.Username</div>
+    </div>
+    <div>
+        <div class="fw-bold"><span>@await core.GetResourceValueAsync("AppUser.Status")</span></div>
+        <div class="text-break">@(Model.CurrentUser.Status == 1 ? await core.GetResourceValueAsync("AppUserStatus.Active") : await core.GetResourceValueAsync("AppUserStatus.Inactive"))</div>
+    </div>
+    <div>
+        <div class="fw-bold"><span>@await core.GetResourceValueAsync("AppUser.Role")</span></div>
+        <div class="text-break">@(Model.CurrentUser.Role == 1 ? await core.GetResourceValueAsync("AppUserRole.Administrator") : Model.CurrentUser.Role == 0 ? await core.GetResourceValueAsync("AppUserRole.User") : await core.GetResourceValueAsync("AppUserRole.Unknown"))</div>
+    </div>
+</div>

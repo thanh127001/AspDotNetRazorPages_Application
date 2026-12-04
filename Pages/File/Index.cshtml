@@ -1,0 +1,310 @@
+
+@page
+@model Application.Pages.File.IndexModel
+@inject Application.Services.IAppCoreService core
+@inject Application.Services.IAppFileService fileService
+
+@{
+    Model.SetTitle(await core.GetResourceValueAsync("File.List.Title"));
+}
+
+@if (Model.Message != null)
+{
+    <div class="alert @(Model.Failed ? "alert-danger" : "alert-success")" role="alert">
+        @Model.Message
+    </div>
+}
+
+<div class="d-flex flex-wrap gap-2 my-3">
+    <button type="button" class="btn btn-primary"
+            data-bs-toggle="modal" data-bs-target="#CreateFolder">
+        <i class="bi bi-folder-plus"></i>
+        @await core.GetResourceValueAsync("Text.CreateFolder")
+    </button>
+
+    <button type="button" class="btn btn-primary"
+            data-bs-toggle="modal" data-bs-target="#UploadFolder">
+        <i class="bi bi-folder"></i>
+        @await core.GetResourceValueAsync("Text.UploadFolder")
+    </button>
+
+    <button type="button" class="btn btn-primary"
+            data-bs-toggle="modal" data-bs-target="#UploadFile">
+        <i class="bi bi-upload"></i>
+        @await core.GetResourceValueAsync("Text.UploadFile")
+    </button>
+</div>
+
+<nav aria-label="Current folder" class="mb-3">
+    <a asp-page="./Index" asp-route-path="">Files</a>
+    / @Model.Current
+</nav>
+
+<div class="table-responsive">
+    <table class="table align-middle">
+        <thead>
+            <tr>
+                <th>@await core.GetResourceValueAsync("AppFile.Name")</th>
+                <th>@await core.GetResourceValueAsync("AppFile.Size")</th>
+                <th class="text-end">@await core.GetResourceValueAsync("Text.Actions")</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            @if (Model.Current != "")
+            {
+                <tr>
+                    <td colspan="3">
+                        <a asp-page="./Index" asp-route-path="@Model.Parent">
+                            <i class="bi bi-arrow-up"></i>
+                            ..
+                        </a>
+                    </td>
+                </tr>
+            }
+
+            @for (var i = 0; i < Model.Items.Count; i++)
+            {
+                var item = Model.Items[i];
+                var fileUrl = $"/Files/{item.Path.Replace('\\', '/')}";
+                var isImage = !item.Folder
+                    && !item.Protected
+                    && fileService.IsImage(fileUrl);
+
+                <tr>
+                    <td>
+                        @if (item.Protected)
+                        {
+                            <i class="bi bi-lock"></i>
+                            @item.Name
+                        }
+                        else if (item.Folder)
+                        {
+                            <a asp-page="./Index" asp-route-path="@item.Path">
+                                <i class="bi bi-folder"></i>
+                                @item.Name
+                            </a>
+                        }
+                        else
+                        {
+                            <i class="bi bi-file-earmark"></i>
+                            @item.Name
+                        }
+                    </td>
+
+                    <td>
+                        @(item.Folder ? "—" : item.Size.ToString("N0") + " B")
+                    </td>
+
+                    <td class="text-end">
+                        @if (!item.Protected)
+                        {
+                            @if (!item.Folder)
+                            {
+                                @if (isImage)
+                                {
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-primary"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#ImagePreviewModal"
+                                            data-image-url="@fileUrl"
+                                            data-image-name="@item.Name"
+                                            title="Preview"
+                                            aria-label="Preview">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                }
+
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-primary"
+                                        data-path="@fileUrl"
+                                        onclick="copyFilePath(this)"
+                                        title="Copy path"
+                                        aria-label="Copy path">
+                                    <i class="bi bi-copy"></i>
+                                </button>
+                            }
+
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-primary"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#@($"Rename-{i}")"
+                                    title="Rename"
+                                    aria-label="Rename">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-primary"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#@($"Move-{i}")"
+                                    title="Move"
+                                    aria-label="Move">
+                                <i class="bi bi-folder-symlink"></i>
+                            </button>
+
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-danger"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#@($"Delete-{i}")"
+                                    title="Delete"
+                                    aria-label="Delete">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@if (Model.Items.Count == 0)
+{
+    <p class="text-body-secondary">No files or folders.</p>
+}
+
+<partial name="_CreateFolder" model="Model" />
+<partial name="_UploadFile" model="Model" />
+<partial name="_UploadFolder" model="Model" />
+<partial name="_Rename" model="Model" />
+<partial name="_Move" model="Model" />
+<partial name="_Delete" model="Model" />
+
+<!-- Image Preview Modal -->
+<div class="modal fade" id="ImagePreviewModal" tabindex="-1"
+     aria-labelledby="ImagePreviewModalLabel" aria-hidden="true">
+
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content">
+
+            <div class="modal-header">
+                <h5 class="modal-title text-truncate"
+                    id="ImagePreviewModalLabel">
+                    Image Preview
+                </h5>
+
+                <button type="button" class="btn-close"
+                        data-bs-dismiss="modal"
+                        aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body text-center">
+                <div id="ImagePreviewLoading"
+                     class="py-5 text-body-secondary">
+                    <div class="spinner-border" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <div class="mt-2">Loading image...</div>
+                </div>
+
+                <img id="ImagePreview"
+                     src=""
+                     alt="Image preview"
+                     class="img-fluid d-none"
+                     style="max-height: 75vh; object-fit: contain;" />
+
+                <div id="ImagePreviewError"
+                     class="alert alert-danger d-none mb-0"
+                     role="alert">
+                    <i class="bi bi-exclamation-triangle"></i>
+                    Unable to load this image.
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary"
+                        data-bs-dismiss="modal">
+                    Close
+                </button>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<script>
+    // Copy file path
+    async function copyFilePath(button) {
+        try {
+            await navigator.clipboard.writeText(button.dataset.path);
+
+            const icon = button.querySelector("i");
+
+            icon.className = "bi bi-check-lg";
+
+            button.classList.replace(
+                "btn-outline-primary",
+                "btn-outline-success"
+            );
+
+            setTimeout(() => {
+                icon.className = "bi bi-copy";
+
+                button.classList.replace(
+                    "btn-outline-success",
+                    "btn-outline-primary"
+                );
+            }, 1500);
+        }
+        catch (error) {
+            console.error(error);
+            alert("Failed to copy file path.");
+        }
+    }
+
+    // Image preview
+    document.addEventListener("DOMContentLoaded", function () {
+        const modal = document.getElementById("ImagePreviewModal");
+
+        if (!modal) return;
+
+        const image = document.getElementById("ImagePreview");
+        const loading = document.getElementById("ImagePreviewLoading");
+        const error = document.getElementById("ImagePreviewError");
+        const title = document.getElementById("ImagePreviewModalLabel");
+
+        function resetPreview() {
+            image.classList.add("d-none");
+            loading.classList.add("d-none");
+            error.classList.add("d-none");
+        }
+
+        modal.addEventListener("show.bs.modal", function (event) {
+            const button = event.relatedTarget;
+
+            if (!button) return;
+
+            const url = button.dataset.imageUrl;
+            const name = button.dataset.imageName;
+
+            title.textContent = name || "Image Preview";
+
+            resetPreview();
+
+            loading.classList.remove("d-none");
+
+            image.onload = function () {
+                loading.classList.add("d-none");
+                error.classList.add("d-none");
+                image.classList.remove("d-none");
+            };
+
+            image.onerror = function () {
+                loading.classList.add("d-none");
+                image.classList.add("d-none");
+                error.classList.remove("d-none");
+            };
+
+            image.src = url || "";
+        });
+
+        modal.addEventListener("hidden.bs.modal", function () {
+            image.onload = null;
+            image.onerror = null;
+            image.removeAttribute("src");
+
+            resetPreview();
+        });
+    });
+</script>
