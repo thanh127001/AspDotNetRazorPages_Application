@@ -1,0 +1,52 @@
+@inject Application.Services.IAppCoreService core
+
+@{
+    var currentPage = ViewContext.RouteData.Values["page"]?.ToString() ?? "";
+
+    var userActive = currentPage.StartsWith(
+        "/User/", StringComparison.OrdinalIgnoreCase)
+        || currentPage.Equals("/User", StringComparison.OrdinalIgnoreCase);
+
+    var resourceActive = currentPage.StartsWith(
+        "/Resource/", StringComparison.OrdinalIgnoreCase)
+        || currentPage.Equals("/Resource", StringComparison.OrdinalIgnoreCase);
+
+    var fileActive = currentPage.StartsWith(
+        "/File/", StringComparison.OrdinalIgnoreCase)
+        || currentPage.Equals("/File", StringComparison.OrdinalIgnoreCase);
+
+    var showAdminNav = userActive || resourceActive || fileActive;
+}
+
+@if (User.Identity?.IsAuthenticated == true
+    && User.IsInRole("1")
+    && showAdminNav)
+{
+    <div class="nav-scroller container">
+        <ul class="nav nav-underline">
+            <li class="nav-item">
+                <a class="nav-link @(userActive ? "active" : "")"
+                   asp-page="/User/Index">
+                    <i class="bi bi-people me-1"></i>
+                    <span>@await core.GetResourceValueAsync("User.List.Title")</span>
+                </a>
+            </li>
+
+            <li class="nav-item">
+                <a class="nav-link @(resourceActive ? "active" : "")"
+                   asp-page="/Resource/Index">
+                    <i class="bi bi-database me-1"></i>
+                    <span>@await core.GetResourceValueAsync("Resource.List.Title")</span>
+                </a>
+            </li>
+
+            <li class="nav-item">
+                <a class="nav-link @(fileActive ? "active" : "")"
+                   asp-page="/File/Index">
+                    <i class="bi bi-files me-1"></i>
+                    <span>@await core.GetResourceValueAsync("File.List.Title")</span>
+                </a>
+            </li>
+        </ul>
+    </div>
+}

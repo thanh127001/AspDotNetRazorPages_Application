@@ -1,0 +1,44 @@
+@page
+@model Application.Pages.InitializationModel
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Initialization</title>
+</head>
+
+<body>
+    <main>
+        <h1>Initialization</h1>
+
+        @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+        {
+            <p role="alert">
+                @Model.ErrorMessage
+            </p>
+        }
+
+        @if (!Model.IsLocked)
+        {
+            <form method="post">
+                <p>
+                    <label asp-for="AccessCode">Access code</label>
+                    <br />
+                    <input asp-for="AccessCode" type="password" autocomplete="current-password" autofocus required
+                           disabled="@Model.IsLocked" />
+                </p>
+
+                <button type="submit" disabled="@Model.IsLocked">
+                    Initialize
+                </button>
+            </form>
+        }
+    </main>
+</body>
+
+</html>

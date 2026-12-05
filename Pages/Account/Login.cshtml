@@ -1,0 +1,71 @@
+
+@page
+@model Application.Pages.Account.LoginModel
+@inject Application.Services.IAppCoreService core
+
+@{
+    Model.SetTitle(await core.GetResourceValueAsync("Login.Title"));
+    ViewData["ContentCol"] = 4;
+}
+
+@if (!Model.IsGatePassed)
+{
+    <form method="post" class="my-4 d-flex flex-column gap-3">
+        <input type="hidden" asp-for="ReturnUrl" />
+
+        <div>
+            <label asp-for="PasscodeInput" class="form-label">
+                @await core.GetResourceValueAsync("LoginGate.PasscodeLabel")
+            </label>
+
+            <input asp-for="PasscodeInput"
+                   type="password"
+                   class="form-control"
+                   autocomplete="current-password"
+                   autofocus
+                   required />
+        </div>
+
+        <div>
+            <button type="submit" class="btn btn-primary">
+                @await core.GetResourceValueAsync("LoginGate.Continue")
+            </button>
+        </div>
+    </form>
+}
+else
+{
+    <form method="post" class="my-4 d-flex flex-column gap-3">
+        <input type="hidden" asp-for="GateToken" />
+        <input type="hidden" asp-for="ReturnUrl" />
+
+        <div>
+            <label asp-for="Login.Username" class="form-label">
+                @await core.GetResourceValueAsync("AppUser.Username")
+            </label>
+
+            <input asp-for="Login.Username"
+                   class="form-control"
+                   autocomplete="username"
+                   required />
+        </div>
+
+        <div>
+            <label asp-for="Login.Password" class="form-label">
+                @await core.GetResourceValueAsync("AppUser.Password")
+            </label>
+
+            <input asp-for="Login.Password"
+                   type="password"
+                   class="form-control"
+                   autocomplete="current-password"
+                   required />
+        </div>
+
+        <div>
+            <button type="submit" class="btn btn-primary">
+                @await core.GetResourceValueAsync("Text.Login")
+            </button>
+        </div>
+    </form>
+}

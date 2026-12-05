@@ -1,0 +1,79 @@
+@page
+@model Application.Pages.User.EditModel
+@inject Application.Services.IAppCoreService core
+
+@{
+    Model.SetTitle(await core.GetResourceValueAsync("User.Edit.Title"));
+}
+
+@section Toolbar {
+    @if (Model.AppUserModel is null)
+    {
+        <a asp-page="Index" class="btn btn-secondary">@await core.GetResourceValueAsync("Text.Back")</a>
+    }
+    else
+    {
+        <a asp-page="Details" asp-route-id="@Model.AppUserModel.Id" class="btn btn-secondary">@await core.GetResourceValueAsync("Text.Back")</a>
+    }
+}
+
+@if (Model.AppUserModel is null)
+{
+    return;
+}
+
+@{
+    var isAdministrator = Model.AppUserModel.Role == 1;
+}
+
+
+<form method="post" class="my-4 d-flex flex-column gap-3">
+    <div>
+        <label asp-for="AppUserModel.Id" class="form-label">@await core.GetResourceValueAsync("AppUser.Id")</label>
+        <input asp-for="AppUserModel.Id" class="form-control bg-body-secondary" readonly />
+    </div>
+    <div>
+        <label asp-for="AppUserModel.Username" class="form-label">@await core.GetResourceValueAsync("AppUser.Username")</label>
+        <input asp-for="AppUserModel.Username" class="form-control @(isAdministrator ? "bg-body-secondary" : "")" required readonly="@isAdministrator"/>
+    </div>
+    <div>
+        <label asp-for="AppUserModel.Password" class="form-label">@await core.GetResourceValueAsync("AppUser.Password")</label>
+        <input asp-for="AppUserModel.Password" class="form-control"
+               placeholder="Leave blank to keep the current password." />
+    </div>
+    <div>
+        <label asp-for="AppUserModel.Role" class="form-label">@await core.GetResourceValueAsync("AppUser.Role")</label>
+        <input asp-for="AppUserModel.Role" type="hidden" required readonly/>
+        <input value="@(Model.AppUserModel.Role switch
+                   {
+                       0 => (await core.GetResourceValueAsync("AppUserRole.User")),
+                       1 => (await core.GetResourceValueAsync("AppUserRole.Administrator")),
+                       _ => (await core.GetResourceValueAsync("AppUserRole.Unknown"))
+                   })" class="form-control bg-body-secondary" readonly />
+    </div>
+    <div>
+        <label asp-for="AppUserModel.Status" class="form-label">@await core.GetResourceValueAsync("AppUser.Status")</label>
+        @if (isAdministrator)
+        {
+            <input asp-for="AppUserModel.Status" type="hidden" required readonly/>
+            <input value="@(Model.AppUserModel.Status switch
+                   {
+                       0 => (await core.GetResourceValueAsync("AppUserStatus.Inactive")),
+                       1 => (await core.GetResourceValueAsync("AppUserStatus.Active")),
+                       _ => (await core.GetResourceValueAsync("AppUserStatus.Unknown"))
+                   })" class="form-control @(isAdministrator ? "bg-body-secondary" : "")" readonly />            
+        }
+        else
+        {
+            <select asp-for="AppUserModel.Status" class="form-select" required>
+                <option value="0">@await core.GetResourceValueAsync("AppUserStatus.Inactive")</option>
+                <option value="1">@await core.GetResourceValueAsync("AppUserStatus.Active")</option>
+            </select>
+        }
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-primary">@await core.GetResourceValueAsync("Text.Save")</button>
+        <a asp-page="Details" asp-route-id="@Model.AppUserModel.Id" class="btn btn-secondary">@await core.GetResourceValueAsync("Text.Cancel")</a>
+    </div>
+</form>
+
