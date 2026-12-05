@@ -1,0 +1,30 @@
+@page
+@model Application.Pages.Resource.CreateModel
+@inject Application.Services.IAppCoreService core
+
+@{
+    Model.SetTitle(await core.GetResourceValueAsync("Resource.Create.Title"));
+}
+
+@section Toolbar {
+    <a asp-page="Index" class="btn btn-secondary">@await core.GetResourceValueAsync("Text.Back")</a>
+}
+
+<form method="post" class="my-4 d-flex flex-column gap-3">
+    <div>
+        <label asp-for="ResourceToCreate.Code" class="form-label">@await core.GetResourceValueAsync("AppResource.Code")</label>
+        <input asp-for="ResourceToCreate.Code" class="form-control" required />
+    </div>
+    <div>
+        <label asp-for="ResourceToCreate.Culture" class="form-label">@await core.GetResourceValueAsync("AppResource.Culture")</label>
+        <input asp-for="ResourceToCreate.Culture" class="form-control" required />
+    </div>
+    <div>
+        <label asp-for="ResourceToCreate.Value" class="form-label">@await core.GetResourceValueAsync("AppResource.Value")</label>
+        <textarea asp-for="ResourceToCreate.Value" class="form-control" required></textarea>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-primary">@await core.GetResourceValueAsync("Text.Create")</button>
+        <a asp-page="Index" class="btn btn-secondary">@await core.GetResourceValueAsync("Text.Cancel")</a>
+    </div>
+</form>
