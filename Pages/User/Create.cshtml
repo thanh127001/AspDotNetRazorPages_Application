@@ -1,0 +1,46 @@
+@page
+@model Application.Pages.User.CreateModel
+@inject Application.Services.IAppCoreService core
+
+@{
+    Model.SetTitle(await core.GetResourceValueAsync("User.Create.Title"));
+}
+
+@section Toolbar {
+    <a asp-page="Index" class="btn btn-secondary">@await core.GetResourceValueAsync("Text.Back")</a>
+}
+
+<form method="post" class="my-4 d-flex flex-column gap-3">
+    <div>
+        <label asp-for="UserToCreate.Username" class="form-label">@(await core.GetResourceValueAsync("AppUser.Username"))</label>
+        <input asp-for="UserToCreate.Username" class="form-control" required />
+    </div>
+    <div>
+        <label asp-for="UserToCreate.Password" class="form-label">@(await core.GetResourceValueAsync("AppUser.Password"))</label>
+        <input asp-for="UserToCreate.Password" class="form-control" type="password" required />
+    </div>
+    <div>
+        <label asp-for="UserToCreate.Role" class="form-label">@(await core.GetResourceValueAsync("AppUser.Role"))</label>
+        <input asp-for="UserToCreate.Role" type="hidden" required readonly/>
+        <input value="@(Model.UserToCreate.Role switch
+                   {
+                       0 => (await core.GetResourceValueAsync("AppUserRole.User")),
+                       1 => (await core.GetResourceValueAsync("AppUserRole.Administrator")),
+                       _ => (await core.GetResourceValueAsync("AppUserRole.Unknown"))
+                   })" class="form-control bg-body-secondary" readonly />
+    </div>
+    <div>
+        <label asp-for="UserToCreate.Status" class="form-label">@(await core.GetResourceValueAsync("AppUser.Status"))</label>
+        <input asp-for="UserToCreate.Status" type="hidden" required readonly/>
+        <input value="@(Model.UserToCreate.Status switch
+                   {
+                       0 => (await core.GetResourceValueAsync("AppUserStatus.Inactive")),
+                       1 => (await core.GetResourceValueAsync("AppUserStatus.Active")),
+                       _ => (await core.GetResourceValueAsync("AppUserStatus.Unknown"))
+                   })" class="form-control bg-body-secondary" readonly />
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-primary">@await core.GetResourceValueAsync("Text.Create")</button>
+        <a asp-page="Index" class="btn btn-secondary">@await core.GetResourceValueAsync("Text.Cancel")</a>
+    </div>
+</form>

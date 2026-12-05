@@ -1,0 +1,50 @@
+@page
+@model Application.Pages.Resource.DeleteModel
+@inject Application.Services.IAppCoreService core
+
+@{
+    Model.SetTitle(await core.GetResourceValueAsync("Resource.Delete.Title"));
+}
+
+@section Toolbar {
+    @if (Model.ResourceToDelete is null)
+    {
+        <a asp-page="Index" class="btn btn-secondary">@await core.GetResourceValueAsync("Text.Back")</a>
+    }
+    else
+    {
+        <a asp-page="Details" asp-route-id="@Model.ResourceToDelete.Id" class="btn btn-secondary">@await core.GetResourceValueAsync("Text.Back")</a>
+    }
+}
+
+@if (Model.ResourceToDelete is null)
+{
+    return;
+}
+
+<div class="alert alert-warning my-4">@await core.GetResourceValueAsync("Message.DeleteConfirmation")</div>
+
+<div class="my-4 d-flex flex-column gap-3">
+    <div>
+        <div class="fw-bold">@await core.GetResourceValueAsync("AppResource.Id")</div>
+        <div class="text-break">@Model.ResourceToDelete.Id</div>
+    </div>
+    <div>
+        <div class="fw-bold">@await core.GetResourceValueAsync("AppResource.Code")</div>
+        <div class="text-break">@Model.ResourceToDelete.Code</div>
+    </div>
+    <div>
+        <div class="fw-bold">@await core.GetResourceValueAsync("AppResource.Culture")</div>
+        <div class="text-break">@Model.ResourceToDelete.Culture</div>
+    </div>
+    <div>
+        <div class="fw-bold">@await core.GetResourceValueAsync("AppResource.Value")</div>
+        <div class="text-break">@Model.ResourceToDelete.Value</div>
+    </div>
+</div>
+
+<form method="post" class="my-4 d-flex flex-wrap gap-2">
+    <input type="hidden" name="id" value="@Model.ResourceToDelete.Id" />
+    <button type="submit" class="btn btn-danger">@await core.GetResourceValueAsync("Text.Delete")</button>
+    <a asp-page="Details" asp-route-id="@Model.ResourceToDelete.Id" class="btn btn-secondary">@await core.GetResourceValueAsync("Text.Cancel")</a>
+</form>

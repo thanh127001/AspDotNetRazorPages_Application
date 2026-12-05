@@ -1,0 +1,45 @@
+@page
+@model Application.Pages.Resource.DetailsModel
+@inject Application.Services.IAppCoreService core
+
+@{
+    Model.SetTitle(await core.GetResourceValueAsync("Resource.Details.Title"));
+}
+
+
+@section Toolbar {
+    <a asp-page="Index" class="btn btn-secondary">@await core.GetResourceValueAsync("Text.Back")</a>
+    @if (Model.SelectedResource is not null)
+    {
+        <a asp-page="Edit" asp-route-id="@Model.SelectedResource.Id" class="btn btn-primary">@await core.GetResourceValueAsync("Text.Edit")</a>
+        <a asp-page="Delete" asp-route-id="@Model.SelectedResource.Id" class="btn btn-danger">@await core.GetResourceValueAsync("Text.Delete")</a>
+    }
+}
+
+@if (Model.SelectedResource is null)
+{
+    return;
+}
+
+<div class="my-4 d-flex flex-column gap-3">
+    <div>
+        <div class="fw-bold">@await core.GetResourceValueAsync("AppResource.Id")</div>
+        <div class="text-break">@Model.SelectedResource.Id</div>
+    </div>
+    <div>
+        <div class="fw-bold">@await core.GetResourceValueAsync("AppResource.Code")</div>
+        <div class="text-break">@Model.SelectedResource.Code</div>
+    </div>
+    <div>
+        <div class="fw-bold">@await core.GetResourceValueAsync("AppResource.Culture")</div>
+        <div class="text-break">@Model.SelectedResource.Culture</div>
+    </div>
+    <div>
+        <div class="fw-bold">@await core.GetResourceValueAsync("AppResource.Value")</div>
+        <div class="text-break">@Model.SelectedResource.Value</div>
+    </div>
+    <div>
+        <div class="fw-bold">@await core.GetResourceValueAsync("AppResource.Protected")</div>
+        <div class="text-break">@(Model.SelectedResource.Protected == true ? await core.GetResourceValueAsync("AppResourceProtected.Yes") : await core.GetResourceValueAsync("AppResourceProtected.No"))</div>
+    </div>
+</div>
