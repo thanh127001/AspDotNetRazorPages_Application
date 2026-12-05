@@ -17,6 +17,7 @@ public class LogoutModel : AppPageModel
             return RedirectToPage("./Login");
         }
 
+        HttpContext.Session.Clear();
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         return RedirectToPage("./Login");
     }
