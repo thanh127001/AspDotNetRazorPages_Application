@@ -15,17 +15,6 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services.
 
-builder.Services.AddDistributedMemoryCache();
-builder.Services.AddSession(options =>
-{
-    options.IdleTimeout = TimeSpan.FromMinutes(30);
-    options.Cookie.Name = ".Application.Session";
-    options.Cookie.HttpOnly = true;
-    options.Cookie.IsEssential = true;
-    options.Cookie.SameSite = SameSiteMode.Strict;
-    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-});
-
 builder.Services.AddRazorPages(options =>
 {
     // Mặc định: tất cả các trang đều yêu cầu đăng nhập.
@@ -195,7 +184,6 @@ app.UseStatusCodePagesWithReExecute("/Error", "?statusCode={0}");
 app.UseHttpsRedirection();
 app.UseRequestLocalization();
 app.UseRouting();
-app.UseSession();
 
 // Do not allow application pages to run before the database is unlocked.
 app.Use(async (context, next) =>
