@@ -9,30 +9,21 @@
 
 @if (!Model.IsGatePassed)
 {
-    @if (Model.IsLocked)
-    {
-        <div class="alert alert-danger my-4" role="alert">
-            @await core.GetResourceValueAsync("LoginGate.Locked")
-            <div class="fw-semibold mt-2">@Model.LockoutRemainingText</div>
+    <form method="post" asp-page-handler="Passcode" class="my-4 d-flex flex-column gap-3">
+        <div>
+            <label asp-for="PasscodeInput" class="form-label">@await core.GetResourceValueAsync("LoginGate.PasscodeLabel")</label>
+            <input asp-for="PasscodeInput" type="password" class="form-control"
+                   autocomplete="current-password" autofocus required />
         </div>
-    }
-    else
-    {
-        <form method="post" asp-page-handler="Passcode" class="my-4 d-flex flex-column gap-3">
-            <input type="hidden" asp-for="ReturnUrl" />
-            <div>
-                <label asp-for="PasscodeInput" class="form-label">@await core.GetResourceValueAsync("LoginGate.PasscodeLabel")</label>
-                <input asp-for="PasscodeInput" type="password" class="form-control" autocomplete="current-password" autofocus required />
-            </div>
-            <div>
-                <button type="submit" class="btn btn-primary">@await core.GetResourceValueAsync("LoginGate.Continue")</button>
-            </div>
-        </form>
-    }
+        <div>
+            <button type="submit" class="btn btn-primary">@await core.GetResourceValueAsync("LoginGate.Continue")</button>
+        </div>
+    </form>
 }
 else
 {
     <form method="post" class="my-4 d-flex flex-column gap-3">
+        <input type="hidden" asp-for="GateToken" />
         <input type="hidden" asp-for="ReturnUrl" />
         <div>
             <label asp-for="Login.Username" class="form-label">@await core.GetResourceValueAsync("AppUser.Username")</label>
