@@ -45,10 +45,6 @@ public class LoginModel : AppPageModel
     [BindProperty]
     public LoginInput Login { get; set; } = new();
 
-    // Chuyển GUID qua redirect sau khi Passcode đúng.
-    [TempData]
-    public string? PendingGateToken { get; set; }
-
     public bool IsGatePassed =>
         _runtime.ValidateLoginGateToken(GateToken);
 
@@ -64,9 +60,6 @@ public class LoginModel : AppPageModel
             return RedirectToPage("./Index");
 
         Response.Headers.CacheControl = "no-store";
-
-        GateToken = PendingGateToken;
-        PendingGateToken = null;
 
         return Page();
     }
@@ -114,16 +107,13 @@ public class LoginModel : AppPageModel
                 return Page();
             }
 
-            // Passcode đúng: sinh GUID lưu trong AppRuntimeService.
-            PendingGateToken = _runtime.CreateLoginGateToken();
+            // Passcode đúng: sinh GUID lưu trong AppRuntimeService 5 phút.
+            GateToken = _runtime.CreateLoginGateToken();
 
             PasscodeInput = string.Empty;
 
-            // Redirect về URL sạch, không có ?handler.
-            return RedirectToPage("./Login", new
-            {
-                ReturnUrl
-            });
+            // Trả trực tiếp form Login cùng GUID trong hidden input.
+            return Page();
         }
 
         // BƯỚC 2: Có GUID => kiểm tra GUID.
