@@ -156,6 +156,26 @@ public class AppInitiationService : IAppInitiationService
             new() { Code = "Login.Body", Culture = "en", Value = "Log in to access your account." },
             new() { Code = "Login.Body", Culture = "vi", Value = "Đăng nhập để truy cập tài khoản của bạn." },
             new() { Code = "Login.Body", Culture = "zh", Value = "登录以访问您的账户。" },
+            
+            // Login gate
+            new() { Code = "LoginGate.PasscodeLabel", Culture = "en", Value = "Passcode" },
+            new() { Code = "LoginGate.PasscodeLabel", Culture = "vi", Value = "Mã truy cập" },
+            new() { Code = "LoginGate.PasscodeLabel", Culture = "zh", Value = "访问码" },
+            new() { Code = "LoginGate.Continue", Culture = "en", Value = "Continue" },
+            new() { Code = "LoginGate.Continue", Culture = "vi", Value = "Tiếp tục" },
+            new() { Code = "LoginGate.Continue", Culture = "zh", Value = "继续" },
+            new() { Code = "LoginGate.InvalidPasscode", Culture = "en", Value = "The passcode is incorrect." },
+            new() { Code = "LoginGate.InvalidPasscode", Culture = "vi", Value = "Mã truy cập không chính xác." },
+            new() { Code = "LoginGate.InvalidPasscode", Culture = "zh", Value = "访问码不正确。" },
+            new() { Code = "LoginGate.Locked", Culture = "en", Value = "Too many incorrect attempts. Access is locked for 30 minutes." },
+            new() { Code = "LoginGate.Locked", Culture = "vi", Value = "Bạn đã nhập sai quá nhiều lần. Truy cập bị khóa trong 30 phút." },
+            new() { Code = "LoginGate.Locked", Culture = "zh", Value = "错误次数过多，访问已锁定 30 分钟。" },
+            new() { Code = "LoginGate.NotConfigured", Culture = "en", Value = "The login passcode has not been configured." },
+            new() { Code = "LoginGate.NotConfigured", Culture = "vi", Value = "Mã truy cập đăng nhập chưa được cấu hình." },
+            new() { Code = "LoginGate.NotConfigured", Culture = "zh", Value = "尚未配置登录访问码。" },
+            new() { Code = "LoginGate.GateRequired", Culture = "en", Value = "Enter the passcode before signing in." },
+            new() { Code = "LoginGate.GateRequired", Culture = "vi", Value = "Vui lòng nhập mã truy cập trước khi đăng nhập." },
+            new() { Code = "LoginGate.GateRequired", Culture = "zh", Value = "请先输入访问码，然后再登录。" },
 
             // Logout
             new() { Code = "Logout.Title", Culture = "en", Value = "Logout" },
