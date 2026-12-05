@@ -15,10 +15,7 @@ public class LogoutModel : AppPageModel
         if (User.Identity?.IsAuthenticated != true)
         {
             return RedirectToPage("./Login");
-        }
-
-        HttpContext.Session.Clear();
-        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        }        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         return RedirectToPage("./Login");
     }
 }
