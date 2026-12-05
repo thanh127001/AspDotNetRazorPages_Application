@@ -7,58 +7,43 @@
     ViewData["ContentCol"] = 4;
 }
 
-<form method="post" class="my-4 d-flex flex-column gap-3">
-    <input type="hidden" asp-for="ReturnUrl" />
-    <div>
-        <label asp-for="Login.Username" class="form-label">@await core.GetResourceValueAsync("AppUser.Username")</label>
-        <input asp-for="Login.Username" class="form-control" autocomplete="username" required />
-    </div>
-    <div>
-        <label asp-for="Login.Password" class="form-label">@await core.GetResourceValueAsync("AppUser.Password")</label>
-        <input asp-for="Login.Password" type="password" class="form-control" autocomplete="current-password" required />
-    </div>
-    <div>
-        <label asp-for="CaptchaInput" class="form-label">@await core.GetResourceValueAsync("Text.Captcha")</label>
-        <div class="d-flex align-items-center gap-2 mb-2">
-            <img id="captcha-image" src="@Model.CaptchaImageBase64"
-                 class="border rounded" draggable="false" />
-            <button type="button" id="refresh-captcha" class="btn btn-secondary"
-                    title="RefreshCaptcha" aria-label="Refresh captcha">
-                <i class="bi bi-arrow-clockwise"></i>
-            </button>
+@if (!Model.IsGatePassed)
+{
+    @if (Model.IsLocked)
+    {
+        <div class="alert alert-danger my-4" role="alert">
+            @await core.GetResourceValueAsync("LoginGate.Locked")
+            <div class="fw-semibold mt-2">@Model.LockoutRemainingText</div>
         </div>
-        <input asp-for="CaptchaInput" class="form-control" inputmode="numeric"
-               pattern="[0-9]{6}" maxlength="6" autocomplete="off" required />
-    </div>
-    <div class="d-flex flex-wrap gap-2">
-        <button type="submit" class="btn btn-primary">@await core.GetResourceValueAsync("Text.Login")</button>
-    </div>
-</form>
-
-@section Scripts {
-    <script>
-        document.getElementById('refresh-captcha')?.addEventListener('click', async function () {
-            const button = this;
-            button.disabled = true;
-            try {
-                const token = document.querySelector('form[method="post"] input[name="__RequestVerificationToken"]')?.value;
-                const response = await fetch('@Url.Page("./Login", "RefreshCaptcha")', {
-                    method: 'POST',
-                    headers: { 'RequestVerificationToken': token ?? '' },
-                    credentials: 'same-origin',
-                    cache: 'no-store'
-                });
-                if (!response.ok) {
-                    throw new Error(globalThis.AppText.get("Message.CaptchaRefreshFailed"));
-                }
-                const data = await response.json();
-                document.getElementById('captcha-image').src = data.image;
-                document.getElementById('CaptchaInput').value = '';
-            } catch {
-                alert(globalThis.AppText.get("Message.CaptchaRefreshRetry"));
-            } finally {
-                button.disabled = false;
-            }
-        });
-    </script>
+    }
+    else
+    {
+        <form method="post" asp-page-handler="Passcode" class="my-4 d-flex flex-column gap-3">
+            <input type="hidden" asp-for="ReturnUrl" />
+            <div>
+                <label asp-for="PasscodeInput" class="form-label">@await core.GetResourceValueAsync("LoginGate.PasscodeLabel")</label>
+                <input asp-for="PasscodeInput" type="password" class="form-control" autocomplete="current-password" autofocus required />
+            </div>
+            <div>
+                <button type="submit" class="btn btn-primary">@await core.GetResourceValueAsync("LoginGate.Continue")</button>
+            </div>
+        </form>
+    }
+}
+else
+{
+    <form method="post" class="my-4 d-flex flex-column gap-3">
+        <input type="hidden" asp-for="ReturnUrl" />
+        <div>
+            <label asp-for="Login.Username" class="form-label">@await core.GetResourceValueAsync("AppUser.Username")</label>
+            <input asp-for="Login.Username" class="form-control" autocomplete="username" required />
+        </div>
+        <div>
+            <label asp-for="Login.Password" class="form-label">@await core.GetResourceValueAsync("AppUser.Password")</label>
+            <input asp-for="Login.Password" type="password" class="form-control" autocomplete="current-password" required />
+        </div>
+        <div>
+            <button type="submit" class="btn btn-primary">@await core.GetResourceValueAsync("Text.Login")</button>
+        </div>
+    </form>
 }
