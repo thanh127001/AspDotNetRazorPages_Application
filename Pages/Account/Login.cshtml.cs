@@ -5,6 +5,7 @@ using Application.Data;
 using Application.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,23 +13,26 @@ namespace Application.Pages.Account;
 
 public class LoginModel : AppPageModel
 {
-    private const string GatePassedKey = "LoginGate.Passed";
-    private const string FailedAttemptsKey = "LoginGate.FailedAttempts";
-    private const string LockoutEndKey = "LoginGate.LockoutEnd";
-    private const int MaximumFailedAttempts = 3;
-    private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(30);
+    private static readonly TimeSpan GateTokenLifetime = TimeSpan.FromMinutes(10);
 
     private readonly IAppCoreService _core;
     private readonly AppDbContext _db;
     private readonly IConfiguration _configuration;
     private readonly ILogger<LoginModel> _logger;
+    private readonly IDataProtector _gateProtector;
 
-    public LoginModel(IAppCoreService core, AppDbContext db, IConfiguration configuration, ILogger<LoginModel> logger)
+    public LoginModel(
+        IAppCoreService core,
+        AppDbContext db,
+        IConfiguration configuration,
+        ILogger<LoginModel> logger,
+        IDataProtectionProvider dataProtectionProvider)
     {
         _core = core;
         _db = db;
         _configuration = configuration;
         _logger = logger;
+        _gateProtector = dataProtectionProvider.CreateProtector("Application.Account.Login.PasscodeGate.v1");
     }
 
     [BindProperty(SupportsGet = true)]
@@ -38,44 +42,12 @@ public class LoginModel : AppPageModel
     public string PasscodeInput { get; set; } = string.Empty;
 
     [BindProperty]
+    public string? GateToken { get; set; }
+
+    [BindProperty]
     public LoginInput Login { get; set; } = new();
 
-    public bool IsGatePassed =>
-        HttpContext.Session.GetString(GatePassedKey) == "1" && !IsLocked;
-
-    public bool IsLocked
-    {
-        get
-        {
-            var value = HttpContext.Session.GetString(LockoutEndKey);
-            if (!long.TryParse(value, out var unixSeconds))
-                return false;
-
-            if (DateTimeOffset.UtcNow.ToUnixTimeSeconds() < unixSeconds)
-                return true;
-
-            HttpContext.Session.Remove(LockoutEndKey);
-            HttpContext.Session.Remove(FailedAttemptsKey);
-            HttpContext.Session.Remove(GatePassedKey);
-            return false;
-        }
-    }
-
-    public string LockoutRemainingText
-    {
-        get
-        {
-            var value = HttpContext.Session.GetString(LockoutEndKey);
-            if (!long.TryParse(value, out var unixSeconds))
-                return string.Empty;
-
-            var remaining = DateTimeOffset.FromUnixTimeSeconds(unixSeconds) - DateTimeOffset.UtcNow;
-            if (remaining < TimeSpan.Zero)
-                remaining = TimeSpan.Zero;
-
-            return $"{(int)remaining.TotalMinutes:D2}:{remaining.Seconds:D2}";
-        }
-    }
+    public bool IsGatePassed => IsValidGateToken(GateToken);
 
     public sealed class LoginInput
     {
@@ -97,8 +69,7 @@ public class LoginModel : AppPageModel
         if (User.Identity?.IsAuthenticated == true)
             return RedirectToPage("./Index");
 
-        if (IsLocked)
-            return Page();
+        Response.Headers.CacheControl = "no-store";
 
         var configuredPasscode = _configuration["LoginGate:Passcode"];
         if (string.IsNullOrWhiteSpace(configuredPasscode))
@@ -113,18 +84,16 @@ public class LoginModel : AppPageModel
 
         if (!PasscodeMatches(PasscodeInput, configuredPasscode))
         {
-            RegisterFailedAttempt();
-            var messageCode = IsLocked ? "LoginGate.Locked" : "LoginGate.InvalidPasscode";
             SendMessages(new List<string>
             {
-                await _core.GetResourceValueAsync(messageCode)
+                await _core.GetResourceValueAsync("LoginGate.InvalidPasscode")
             }, "danger");
             return Page();
         }
 
-        HttpContext.Session.Remove(FailedAttemptsKey);
-        HttpContext.Session.Remove(LockoutEndKey);
-        HttpContext.Session.SetString(GatePassedKey, "1");
+        var issuedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString();
+        GateToken = _gateProtector.Protect(issuedAt);
+        PasscodeInput = string.Empty;
         return Page();
     }
 
@@ -133,11 +102,11 @@ public class LoginModel : AppPageModel
         if (User.Identity?.IsAuthenticated == true)
             return RedirectToPage("./Index");
 
-        if (IsLocked)
-            return Page();
+        Response.Headers.CacheControl = "no-store";
 
         if (!IsGatePassed)
         {
+            GateToken = null;
             SendMessages(new List<string>
             {
                 await _core.GetResourceValueAsync("LoginGate.GateRequired")
@@ -157,11 +126,7 @@ public class LoginModel : AppPageModel
 
         if (entity is null || entity.Password != Login.Password)
         {
-            RegisterFailedAttempt();
-            var message = IsLocked
-                ? await _core.GetResourceValueAsync("LoginGate.Locked")
-                : "InvalidCredentials";
-            SendMessages(new List<string> { message }, "danger");
+            SendMessages(new List<string> { "InvalidCredentials" }, "danger");
             return Page();
         }
 
@@ -173,7 +138,6 @@ public class LoginModel : AppPageModel
         };
 
         var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-        HttpContext.Session.Clear();
         await HttpContext.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
             new ClaimsPrincipal(identity));
@@ -183,20 +147,28 @@ public class LoginModel : AppPageModel
             : RedirectToPage("./Index");
     }
 
-    private void RegisterFailedAttempt()
+    private bool IsValidGateToken(string? token)
     {
-        var attempts = (HttpContext.Session.GetInt32(FailedAttemptsKey) ?? 0) + 1;
+        if (string.IsNullOrWhiteSpace(token))
+            return false;
 
-        if (attempts >= MaximumFailedAttempts)
+        try
         {
-            var end = DateTimeOffset.UtcNow.Add(LockoutDuration).ToUnixTimeSeconds();
-            HttpContext.Session.SetString(LockoutEndKey, end.ToString());
-            HttpContext.Session.Remove(GatePassedKey);
-            HttpContext.Session.Remove(FailedAttemptsKey);
-            return;
-        }
+            var issuedAtText = _gateProtector.Unprotect(token);
+            if (!long.TryParse(issuedAtText, out var issuedAt))
+                return false;
 
-        HttpContext.Session.SetInt32(FailedAttemptsKey, attempts);
+            var age = DateTimeOffset.UtcNow - DateTimeOffset.FromUnixTimeSeconds(issuedAt);
+            return age >= TimeSpan.Zero && age <= GateTokenLifetime;
+        }
+        catch (CryptographicException)
+        {
+            return false;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
     }
 
     private static bool PasscodeMatches(string supplied, string expected)
