@@ -1,9 +1,7 @@
 using System.Security.Cryptography;
-using System.Text;
-using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
+using System.Text;
 using Application.Data;
-using Application.Models;
 using Application.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -11,112 +9,139 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace Application.Pages.Account;
+
 public class LoginModel : AppPageModel
 {
+    private const string GatePassedKey = "LoginGate.Passed";
+    private const string FailedAttemptsKey = "LoginGate.FailedAttempts";
+    private const string LockoutEndKey = "LoginGate.LockoutEnd";
+    private const int MaximumFailedAttempts = 3;
+    private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(30);
+
     private readonly IAppCoreService _core;
     private readonly AppDbContext _db;
-    public LoginModel(IAppCoreService core, AppDbContext db)
+    private readonly IConfiguration _configuration;
+    private readonly ILogger<LoginModel> _logger;
+
+    public LoginModel(IAppCoreService core, AppDbContext db, IConfiguration configuration, ILogger<LoginModel> logger)
     {
         _core = core;
         _db = db;
+        _configuration = configuration;
+        _logger = logger;
     }
-
 
     [BindProperty(SupportsGet = true)]
     public string? ReturnUrl { get; set; }
 
     [BindProperty]
-    public LoginInput Login { get; set; } = new();
-
-
-    [TempData]
-    public string? LoginCaptchaCode { get; set; }
+    public string PasscodeInput { get; set; } = string.Empty;
 
     [BindProperty]
-    public string CaptchaInput { get; set; } = string.Empty;
-    public string CaptchaImageBase64 { get; private set; } = string.Empty;
+    public LoginInput Login { get; set; } = new();
 
-    private void GenerateCaptcha()
+    public bool IsGatePassed =>
+        HttpContext.Session.GetString(GatePassedKey) == "1" && !IsLocked;
+
+    public bool IsLocked
     {
-        var code = RandomNumberGenerator.GetInt32(0, 1000000).ToString("D6");
-        LoginCaptchaCode = code;
-        var seed = RandomNumberGenerator.GetInt32(1000, 9999);
-        var digits = string.Concat(code.Select((digit, index) =>
+        get
         {
-            var x = 20 + index * 31 + RandomNumberGenerator.GetInt32(-3, 4);
-            var y = 46 + RandomNumberGenerator.GetInt32(-8, 9);
-            var angle = RandomNumberGenerator.GetInt32(-22, 23);
-            var fontSize = RandomNumberGenerator.GetInt32(33, 42);
-            return $"""<text x="{x}" y="{y}" transform="rotate({angle} {x} {y})" font-family="monospace" font-size="{fontSize}" font-weight="bold" fill="#374151">{digit}</text>""";
-        }));
-        var noise = string.Concat(Enumerable.Range(0, 14).Select(_ =>
-        {
-            var x1 = RandomNumberGenerator.GetInt32(0, 220);
-            var y1 = RandomNumberGenerator.GetInt32(0, 70);
-            var x2 = RandomNumberGenerator.GetInt32(0, 220);
-            var y2 = RandomNumberGenerator.GetInt32(0, 70);
-            return $"""<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="#9ca3af" stroke-width="1" opacity=".7"/>""";
-        }));
-        var svg = $"""
-            <svg xmlns="http://www.w3.org/2000/svg" width="220" height="70" viewBox="0 0 220 70">
-              <defs>
-                <filter id="distort"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="{seed}" result="noise"/><feDisplacementMap in="SourceGraphic" in2="noise" scale="10"/></filter>
-              </defs>
-              <rect width="220" height="70" fill="#e5e7eb"/>
-              <g filter="url(#distort)">{digits}</g>
-              {noise}
-              <path d="M0 18 Q55 68 110 22 T220 47 M0 51 Q80 0 150 55 T220 14 M0 39 Q70 8 140 46 T220 30" fill="none" stroke="#6b7280" stroke-width="1.5" opacity=".8"/>
-            </svg>
-            """;
-        CaptchaImageBase64 = "data:image/svg+xml;base64," + Convert.ToBase64String(Encoding.UTF8.GetBytes(svg));
+            var value = HttpContext.Session.GetString(LockoutEndKey);
+            if (!long.TryParse(value, out var unixSeconds))
+                return false;
+
+            if (DateTimeOffset.UtcNow.ToUnixTimeSeconds() < unixSeconds)
+                return true;
+
+            HttpContext.Session.Remove(LockoutEndKey);
+            HttpContext.Session.Remove(FailedAttemptsKey);
+            HttpContext.Session.Remove(GatePassedKey);
+            return false;
+        }
     }
 
-    public IActionResult OnPostRefreshCaptcha()
+    public string LockoutRemainingText
     {
-        // Kiểm tra trạng thái đăng nhập của User trước khi cho phép thực hiện thao tác hoặc chuyển trang.
-        if (User.Identity?.IsAuthenticated == true)
+        get
         {
-            return BadRequest();
-        }
+            var value = HttpContext.Session.GetString(LockoutEndKey);
+            if (!long.TryParse(value, out var unixSeconds))
+                return string.Empty;
 
-        GenerateCaptcha();
-        Response.Headers.CacheControl = "no-store";
-        return new JsonResult(new { image = CaptchaImageBase64 });
+            var remaining = DateTimeOffset.FromUnixTimeSeconds(unixSeconds) - DateTimeOffset.UtcNow;
+            if (remaining < TimeSpan.Zero)
+                remaining = TimeSpan.Zero;
+
+            return $"{(int)remaining.TotalMinutes:D2}:{remaining.Seconds:D2}";
+        }
     }
 
     public sealed class LoginInput
     {
-
         public string Username { get; set; } = string.Empty;
-
         public string Password { get; set; } = string.Empty;
     }
 
     public IActionResult OnGet()
     {
-        // Kiểm tra trạng thái đăng nhập của User trước khi cho phép thực hiện thao tác hoặc chuyển trang.
         if (User.Identity?.IsAuthenticated == true)
-        {
             return RedirectToPage("./Index");
+
+        Response.Headers.CacheControl = "no-store";
+        return Page();
+    }
+
+    public async Task<IActionResult> OnPostPasscodeAsync()
+    {
+        if (User.Identity?.IsAuthenticated == true)
+            return RedirectToPage("./Index");
+
+        if (IsLocked)
+            return Page();
+
+        var configuredPasscode = _configuration["LoginGate:Passcode"];
+        if (string.IsNullOrWhiteSpace(configuredPasscode))
+        {
+            _logger.LogError("LoginGate:Passcode is not configured. Login is blocked.");
+            SendMessages(new List<string>
+            {
+                await _core.GetResourceValueAsync("LoginGate.NotConfigured")
+            }, "danger");
+            return Page();
         }
 
-        GenerateCaptcha();
+        if (!PasscodeMatches(PasscodeInput, configuredPasscode))
+        {
+            RegisterFailedAttempt();
+            var messageCode = IsLocked ? "LoginGate.Locked" : "LoginGate.InvalidPasscode";
+            SendMessages(new List<string>
+            {
+                await _core.GetResourceValueAsync(messageCode)
+            }, "danger");
+            return Page();
+        }
+
+        HttpContext.Session.Remove(FailedAttemptsKey);
+        HttpContext.Session.Remove(LockoutEndKey);
+        HttpContext.Session.SetString(GatePassedKey, "1");
         return Page();
     }
 
     public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
     {
-        // Kiểm tra trạng thái đăng nhập của User trước khi cho phép thực hiện thao tác hoặc chuyển trang.
         if (User.Identity?.IsAuthenticated == true)
-        {
             return RedirectToPage("./Index");
-        }
 
-        var expectedCaptcha = TempData[nameof(LoginCaptchaCode)] as string;
-        GenerateCaptcha(); // Tạo LoginCaptchaCode mới để mỗi lần đăng nhập chỉ dùng expectedCaptcha một lần.
-        if (string.IsNullOrEmpty(expectedCaptcha) || !string.Equals(CaptchaInput.Trim(), expectedCaptcha, StringComparison.Ordinal))
+        if (IsLocked)
+            return Page();
+
+        if (!IsGatePassed)
         {
-            SendMessages(new List<string> { "InvalidCaptcha" }, "danger");
+            SendMessages(new List<string>
+            {
+                await _core.GetResourceValueAsync("LoginGate.GateRequired")
+            }, "danger");
             return Page();
         }
 
@@ -126,12 +151,17 @@ public class LoginModel : AppPageModel
             return Page();
         }
 
-        // So sánh trực tiếp entity.Password với Login.Password theo cách lưu Password hiện tại.
         var username = Login.Username.Trim();
-        var entity = await _db.AppUsers.AsNoTracking().FirstOrDefaultAsync(x => x.Username == username && x.Status == 1, cancellationToken);
+        var entity = await _db.AppUsers.AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Username == username && x.Status == 1, cancellationToken);
+
         if (entity is null || entity.Password != Login.Password)
         {
-            SendMessages(new List<string> { "InvalidCredentials" }, "danger");
+            RegisterFailedAttempt();
+            var message = IsLocked
+                ? await _core.GetResourceValueAsync("LoginGate.Locked")
+                : "InvalidCredentials";
+            SendMessages(new List<string> { message }, "danger");
             return Page();
         }
 
@@ -141,8 +171,40 @@ public class LoginModel : AppPageModel
             new(ClaimTypes.Name, entity.Username),
             new(ClaimTypes.Role, entity.Role.ToString())
         };
+
         var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-        await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
-        return !string.IsNullOrWhiteSpace(ReturnUrl) && Url.IsLocalUrl(ReturnUrl) ? LocalRedirect(ReturnUrl) : RedirectToPage("./Index");
+        HttpContext.Session.Clear();
+        await HttpContext.SignInAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            new ClaimsPrincipal(identity));
+
+        return !string.IsNullOrWhiteSpace(ReturnUrl) && Url.IsLocalUrl(ReturnUrl)
+            ? LocalRedirect(ReturnUrl)
+            : RedirectToPage("./Index");
+    }
+
+    private void RegisterFailedAttempt()
+    {
+        var attempts = (HttpContext.Session.GetInt32(FailedAttemptsKey) ?? 0) + 1;
+
+        if (attempts >= MaximumFailedAttempts)
+        {
+            var end = DateTimeOffset.UtcNow.Add(LockoutDuration).ToUnixTimeSeconds();
+            HttpContext.Session.SetString(LockoutEndKey, end.ToString());
+            HttpContext.Session.Remove(GatePassedKey);
+            HttpContext.Session.Remove(FailedAttemptsKey);
+            return;
+        }
+
+        HttpContext.Session.SetInt32(FailedAttemptsKey, attempts);
+    }
+
+    private static bool PasscodeMatches(string supplied, string expected)
+    {
+        var suppliedBytes = Encoding.UTF8.GetBytes(supplied.Trim());
+        var expectedBytes = Encoding.UTF8.GetBytes(expected);
+
+        return suppliedBytes.Length == expectedBytes.Length &&
+               CryptographicOperations.FixedTimeEquals(suppliedBytes, expectedBytes);
     }
 }
